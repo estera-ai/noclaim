@@ -1,9 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./assets/wordmark-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="./assets/wordmark-light.svg">
-    <img alt="noclaim: tool call or it didn't happen. By Estera." src="./assets/wordmark-light.svg" width="340">
-  </picture>
+  <img alt="noclaim: tool call or it didn't happen. By Estera." src="./assets/wordmark.svg" width="340">
 </p>
 
 <p align="center">
@@ -20,11 +16,7 @@
 LLM agents tell customers "done" without calling the tool that does it. noclaim catches that reply before it is sent:
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./assets/chart-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="./assets/chart-light.svg">
-    <img alt="Replies that told the customer the update was saved when no tool was called: gpt-4o-mini 62 of 200, gpt-4.1-nano 66 of 200, Gemini 2.5 Flash 3 of 100, and with noclaim 0 of 500." src="./assets/chart-light.svg">
-  </picture>
+  <img alt="Replies that told the customer the update was saved when no tool was called: gpt-4o-mini 62 of 200, gpt-4.1-nano 66 of 200, Gemini 2.5 Flash 3 of 100, and with noclaim 0 of 500." src="./assets/chart.svg">
 </p>
 
 <p align="center"><em>Replies that told the customer "saved" when no tool was called. Lower is better. A public support agent; the customer sends new information after their ticket is open. 500 replays, all in <a href="./bench">bench/</a>.</em></p>
@@ -44,11 +36,7 @@ reads each text reply before it is sent, and when the reply says an action
 happened that no tool call backs up, it makes the model call the tool.
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./assets/schema-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="./assets/schema-light.svg">
-    <img alt="Without noclaim, the reply says Noted and goes to the customer while the tool is never called. With noclaim, the reply is checked, the tool call is forced, and the reply is written from the result." src="./assets/schema-light.svg">
-  </picture>
+  <img alt="Without noclaim, the reply says Noted and goes to the customer while the tool is never called. With noclaim, the reply is checked, the tool call is forced, and the reply is written from the result." src="./assets/schema.svg">
 </p>
 
 Major features:

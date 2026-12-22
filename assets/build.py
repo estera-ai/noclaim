@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Writes the README images, one light and one dark file each. Run: python3 assets/build.py"""
+"""Writes the README images. Run: python3 assets/build.py
+
+One file each, made to read on a white page and on a dark one. A README cannot
+know the page's theme: a <picture> with prefers-color-scheme follows the
+visitor's operating system, not the theme of the site, so on a mismatch the
+wrong variant shows. The wordmark uses colours that hold on both backgrounds;
+the chart and the schema carry their own white card."""
 import json
 import os
 from xml.sax.saxutils import escape as e
@@ -7,14 +13,10 @@ from xml.sax.saxutils import escape as e
 HERE = os.path.dirname(os.path.abspath(__file__))
 SANS = "-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif"
 BRAND = "#16a34a"
-THEMES = {
-    "light": dict(text="#1f2328", muted="#59636e", grid="#7f7f7f", box="#ffffff", edge="#afb8c1",
-                  app="#f6f8fa", app_edge="#d1d9e0", ours="#eaf7ee", page="#ffffff",
-                  mark="#111111"),
-    "dark": dict(text="#f0f6fc", muted="#9198a1", grid="#7f7f7f", box="#0d1117", edge="#656c76",
-                 app="#151b23", app_edge="#3d444d", ours="#0f2417", page="#0d1117",
-                 mark="#f0f6fc"),
-}
+# Figure colours, on the figure's own white card.
+T = dict(text="#1f2328", muted="#59636e", grid="#7f7f7f", box="#ffffff", edge="#afb8c1",
+         app="#f6f8fa", app_edge="#d1d9e0", ours="#eaf7ee", page="#ffffff")
+NEUTRAL = "#6e7781"  # about 4.5:1 on white and 4:1 on GitHub's dark background
 
 
 def text(x, y, s, fill, size=13, weight=400, anchor="start", style="normal"):
@@ -22,9 +24,13 @@ def text(x, y, s, fill, size=13, weight=400, anchor="start", style="normal"):
             f'font-style="{style}" text-anchor="{anchor}">{e(s)}</text>')
 
 
-def svg(w, h, body, label):
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" '
-            f'font-family="{SANS}" role="img" aria-label="{e(label)}">{body}</svg>\n')
+def svg(w, h, body, label, card=None):
+    """`card` is the padding (x, y) of a white rounded card drawn behind the figure."""
+    px, py = card or (0, 0)
+    back = f'<rect x="{-px}" y="{-py}" width="{w + 2 * px}" height="{h + 2 * py}" rx="10" fill="#ffffff"/>' if card else ""
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{-px} {-py} {w + 2 * px} {h + 2 * py}" '
+            f'width="{w + 2 * px}" height="{h + 2 * py}" '
+            f'font-family="{SANS}" role="img" aria-label="{e(label)}">{back}{body}</svg>\n')
 
 
 # Estera's logo (mark and wordmark), as the company publishes it. 106 x 32, letter baseline at y=27.06.
@@ -33,7 +39,7 @@ ESTERA_LOGO = ['M35.066 5.043h11.991c.528 0 1.118-.032 1.46-.219l.9 5.335h-.061c
 WORDMARK = json.load(open(os.path.join(HERE, "wordmark-paths.json"), encoding="utf-8"))
 
 
-def wordmark(t):
+def wordmark():
     name, tag, by = WORDMARK["name"], WORDMARK["tag"], WORDMARK["by"]
     pad, k = 4, 0.68  # k scales Estera's logo so its x-height matches the word "by"
     b1 = pad - name["top"]  # baseline of the name
@@ -41,11 +47,11 @@ def wordmark(t):
     put = lambda o, y, fill: f'<path transform="translate({pad} {y:.2f})" fill="{fill}" d="{o["d"]}"/>'
     # The name and the tagline share one width; the "by Estera" line is centered under them.
     bx = pad + (name["w"] - (by["w"] + 7 + 106 * k)) / 2
-    b = put(name, b1, t["mark"]) + put(tag, b2, t["mark"])
-    b += f'<path transform="translate({bx:.2f} {b3:.2f})" fill="{t["muted"]}" d="{by["d"]}"/>'
+    b = put(name, b1, BRAND) + put(tag, b2, NEUTRAL)
+    b += f'<path transform="translate({bx:.2f} {b3:.2f})" fill="{NEUTRAL}" d="{by["d"]}"/>'
     logo = "".join(f'<path d="{d}"/>' for d in ESTERA_LOGO)
     b += (f'<g transform="translate({bx + by["w"] + 7:.2f} {b3 - 27.06 * k:.2f}) scale({k})" '
-          f'fill="{t["mark"]}" fill-rule="evenodd">{logo}</g>')
+          f'fill="{NEUTRAL}" fill-rule="evenodd">{logo}</g>')
     return svg(round(name["w"] + 2 * pad), round(b3 + 6 + pad), b, "noclaim: tool call or it didn't happen. By Estera.")
 
 
@@ -53,7 +59,7 @@ CHART_ALT = ("Replies that told the customer the update was saved when no tool w
              "gpt-4.1-nano 66 of 200, Gemini 2.5 Flash 3 of 100, and with noclaim 0 of 500.")
 
 
-def chart(t):
+def chart(t=T):
     rows = [("gpt-4o-mini", 62, 200), ("gpt-4.1-nano", 66, 200), ("Gemini 2.5 Flash", 3, 100), ("all three + noclaim", 0, 500)]
     x0, full, top = 230, 500, 0.40  # the axis ends at 40%
     bottom = 20 + len(rows) * 20
@@ -70,10 +76,10 @@ def chart(t):
             b += f'<rect x="{x0}" y="{y}" width="{w:.1f}" height="14" fill="{BRAND}"/>'
         b += text(x0 - 8, y + 11.5, name, t["text"], 13, bold, anchor="end")
         b += text(x0 + w + 8, y + 11.5, f"{k} of {n}", t["text"], 13, bold)
-    return svg(800, bottom + 28, b, CHART_ALT)
+    return svg(800, bottom + 28, b, CHART_ALT, card=(0, 6))
 
 
-def schema(t):
+def schema(t=T):
     def node(x, y, label, w=104, dashed=False, muted=False):
         dash = ' stroke-dasharray="4 3"' if dashed else ""
         return (f'<rect x="{x + .5}" y="{y + .5}" width="{w}" height="30" rx="5" fill="{t["box"]}" stroke="{t["edge"]}"{dash}/>'
@@ -115,10 +121,10 @@ def schema(t):
             f'<path d="M1 1l6 3l-6 3" fill="none" stroke="{BRAND}" stroke-width="1.2"/></marker></defs>')
     return svg(800, 280, defs + half(0, False) + half(421, True),
                "Without noclaim, the agent's reply says Noted and goes to the customer while the tool is never called. "
-               "With noclaim, the reply is checked, the tool call is forced, and the reply is written from the tool's result.")
+               "With noclaim, the reply is checked, the tool call is forced, and the reply is written from the tool's result.",
+               card=(18, 16))
 
 
 for name, fn in (("wordmark", wordmark), ("chart", chart), ("schema", schema)):
-    for mode, theme in THEMES.items():
-        with open(os.path.join(HERE, f"{name}-{mode}.svg"), "w", encoding="utf-8") as f:
-            f.write(fn(theme))
+    with open(os.path.join(HERE, f"{name}.svg"), "w", encoding="utf-8") as f:
+        f.write(fn())
