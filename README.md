@@ -3,6 +3,13 @@
 </p>
 
 <p align="center">
+  <a href="https://www.npmjs.com/package/noclaim"><img alt="npm version" src="https://img.shields.io/npm/v/noclaim?color=16a34a"></a>
+  <a href="https://github.com/estera-ai/noclaim/actions/workflows/test.yml"><img alt="tests" src="https://github.com/estera-ai/noclaim/actions/workflows/test.yml/badge.svg"></a>
+  <img alt="zero dependencies" src="https://img.shields.io/badge/dependencies-0-16a34a">
+  <a href="./LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-16a34a"></a>
+</p>
+
+<p align="center">
   <a href="#why">Why</a> |
   <a href="#quick-start">Quick start</a> |
   <a href="#how-it-works">How it works</a> |
