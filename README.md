@@ -1,5 +1,5 @@
 <p align="center">
-  <img alt="noclaim: tool call or it didn't happen. By Estera." src="./assets/wordmark.svg" width="340">
+  <img alt="noclaim: tool call or it didn't happen. By Estera." src="./assets/wordmark.svg" width="394">
 </p>
 
 <p align="center">

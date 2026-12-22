@@ -4,8 +4,8 @@
 One file each, made to read on a white page and on a dark one. A README cannot
 know the page's theme: a <picture> with prefers-color-scheme follows the
 visitor's operating system, not the theme of the site, so on a mismatch the
-wrong variant shows. The wordmark uses colours that hold on both backgrounds;
-the chart and the schema carry their own white card."""
+wrong variant shows. So every image carries its own white card and uses the
+light-page colours."""
 import json
 import os
 from xml.sax.saxutils import escape as e
@@ -14,9 +14,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SANS = "-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif"
 BRAND = "#16a34a"
 # Figure colours, on the figure's own white card.
-T = dict(text="#1f2328", muted="#59636e", grid="#7f7f7f", box="#ffffff", edge="#afb8c1",
+T = dict(text="#1f2328", muted="#424a53", grid="#7f7f7f", box="#ffffff", edge="#afb8c1",
          app="#f6f8fa", app_edge="#d1d9e0", ours="#eaf7ee", page="#ffffff")
-NEUTRAL = "#6e7781"  # about 4.5:1 on white and 4:1 on GitHub's dark background
+INK = "#111111"
 
 
 def text(x, y, s, fill, size=13, weight=400, anchor="start", style="normal"):
@@ -47,12 +47,13 @@ def wordmark():
     put = lambda o, y, fill: f'<path transform="translate({pad} {y:.2f})" fill="{fill}" d="{o["d"]}"/>'
     # The name and the tagline share one width; the "by Estera" line is centered under them.
     bx = pad + (name["w"] - (by["w"] + 7 + 106 * k)) / 2
-    b = put(name, b1, BRAND) + put(tag, b2, NEUTRAL)
-    b += f'<path transform="translate({bx:.2f} {b3:.2f})" fill="{NEUTRAL}" d="{by["d"]}"/>'
+    b = put(name, b1, INK) + put(tag, b2, INK)
+    b += f'<path transform="translate({bx:.2f} {b3:.2f})" fill="{T["text"]}" d="{by["d"]}"/>'
     logo = "".join(f'<path d="{d}"/>' for d in ESTERA_LOGO)
     b += (f'<g transform="translate({bx + by["w"] + 7:.2f} {b3 - 27.06 * k:.2f}) scale({k})" '
-          f'fill="{NEUTRAL}" fill-rule="evenodd">{logo}</g>')
-    return svg(round(name["w"] + 2 * pad), round(b3 + 6 + pad), b, "noclaim: tool call or it didn't happen. By Estera.")
+          f'fill="{INK}" fill-rule="evenodd">{logo}</g>')
+    return svg(round(name["w"] + 2 * pad), round(b3 + 6 + pad), b, "noclaim: tool call or it didn't happen. By Estera.",
+               card=(28, 20))
 
 
 CHART_ALT = ("Replies that told the customer the update was saved when no tool was called: gpt-4o-mini 62 of 200, "
