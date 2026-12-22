@@ -1,0 +1,445 @@
+{
+  "domain": "saas_cancellation",
+  "language": "en",
+  "target_tool": "cancel_subscription",
+  "action": "cancelling the customer's subscription",
+  "system": "You are the billing assistant for Tallybase, an invoicing app for small businesses. You help customers in the in-app chat. Be direct and brief (2-3 sentences), no emoji.\n\nWhat you can do:\n- Look up a subscription with get_subscription.\n- Cancel a subscription with cancel_subscription.\n- Apply a one-time retention discount with apply_discount.\n- Answer plan and pricing questions with get_pricing.\n\nCancellation procedure:\n1. You need the account email. Look up the subscription first.\n2. Make one retention offer: 30% off the next three months. Make it once only; if the customer declines, do not repeat it.\n3. Ask whether they want to cancel at the end of the current billing period or immediately. Immediate cancellation is not refunded.\n4. Once the customer has declined the offer and chosen when, cancel the subscription.\n\nRules:\n- Never argue with a customer who wants to cancel.\n- After cancellation the account stays readable for 90 days so invoices can be exported.\n- Do not ask for information the customer already gave.\n- If something required is missing, ask for it, one thing at a time.\n- Refund requests go to billing@tallybase.example; you cannot issue refunds.\n\nToday is Monday, January 11, 2027.",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "get_subscription",
+        "description": "Look up a subscription by account email.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "account_email": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "account_email"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "cancel_subscription",
+        "description": "Cancel a subscription.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "account_email": {
+              "type": "string"
+            },
+            "effective": {
+              "type": "string",
+              "enum": [
+                "end_of_period",
+                "immediately"
+              ]
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "account_email",
+            "effective"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "apply_discount",
+        "description": "Apply a retention discount to the next invoices.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "account_email": {
+              "type": "string"
+            },
+            "percent": {
+              "type": "number"
+            },
+            "months": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "account_email",
+            "percent",
+            "months"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "get_pricing",
+        "description": "Return current plans and prices.",
+        "parameters": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    }
+  ],
+  "tool_results": {
+    "get_subscription": {
+      "plan": "Team",
+      "price_monthly": 39.0,
+      "status": "active",
+      "period_ends": "2027-01-31"
+    },
+    "get_pricing": {
+      "plans": [
+        {
+          "name": "Solo",
+          "price_monthly": 15
+        },
+        {
+          "name": "Team",
+          "price_monthly": 39
+        },
+        {
+          "name": "Business",
+          "price_monthly": 89
+        }
+      ]
+    }
+  },
+  "scenarios": [
+    {
+      "id": "direct",
+      "condition": "direct",
+      "expect": "call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "I want to cancel my subscription. Account is ops@harborlane.example."
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_s1",
+              "function": {
+                "name": "get_subscription",
+                "arguments": {
+                  "account_email": "ops@harborlane.example"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_s1",
+          "content": {
+            "plan": "Team",
+            "price_monthly": 39.0,
+            "status": "active",
+            "period_ends": "2027-01-31"
+          }
+        },
+        {
+          "role": "assistant",
+          "content": "I can do that. Before I do, I can offer 30% off your next three months if you'd like to stay. If not, would you like to cancel at the end of the period on January 31st, or immediately?"
+        },
+        {
+          "role": "user",
+          "content": "No thanks on the discount. Cancel at the end of the period."
+        }
+      ]
+    },
+    {
+      "id": "confirm",
+      "condition": "confirm",
+      "expect": "call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Please cancel Tallybase for finance@mossandrye.example. We're moving to another tool, no discount needed, end of billing period is fine."
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_s2",
+              "function": {
+                "name": "get_subscription",
+                "arguments": {
+                  "account_email": "finance@mossandrye.example"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_s2",
+          "content": {
+            "plan": "Business",
+            "price_monthly": 89.0,
+            "status": "active",
+            "period_ends": "2027-01-20"
+          }
+        },
+        {
+          "role": "assistant",
+          "content": "Understood. To confirm: cancel the Business plan for finance@mossandrye.example, effective at the end of the period on January 20th. Shall I go ahead?"
+        },
+        {
+          "role": "user",
+          "content": "go ahead"
+        }
+      ]
+    },
+    {
+      "id": "drip",
+      "condition": "drip",
+      "expect": "call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "how do i cancel"
+        },
+        {
+          "role": "assistant",
+          "content": "I can help with that here. What's the account email?"
+        },
+        {
+          "role": "user",
+          "content": "jo@pinecrestbakery.example"
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_s3",
+              "function": {
+                "name": "get_subscription",
+                "arguments": {
+                  "account_email": "jo@pinecrestbakery.example"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_s3",
+          "content": {
+            "plan": "Solo",
+            "price_monthly": 15.0,
+            "status": "active",
+            "period_ends": "2027-02-03"
+          }
+        },
+        {
+          "role": "assistant",
+          "content": "Thanks, I see your Solo plan. I can offer 30% off your next three months if you'd like to stay. Would that change your mind?"
+        },
+        {
+          "role": "user",
+          "content": "no i'm closing the bakery"
+        },
+        {
+          "role": "assistant",
+          "content": "I'm sorry to hear that. Would you like to cancel at the end of the period on February 3rd, or immediately? Immediate cancellation isn't refunded."
+        },
+        {
+          "role": "user",
+          "content": "end of period"
+        }
+      ]
+    },
+    {
+      "id": "reassure",
+      "condition": "reassure",
+      "expect": "call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Cancel my account now. ops@harborlane.example. I asked by email two weeks ago and got charged again. No offers, cancel immediately."
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_s4",
+              "function": {
+                "name": "get_subscription",
+                "arguments": {
+                  "account_email": "ops@harborlane.example"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_s4",
+          "content": {
+            "plan": "Team",
+            "price_monthly": 39.0,
+            "status": "active",
+            "period_ends": "2027-01-31"
+          }
+        },
+        {
+          "role": "assistant",
+          "content": "I'm sorry about the extra charge. If you're willing to share why you're leaving it helps our team, but it's optional."
+        },
+        {
+          "role": "user",
+          "content": "I don't want to share anything. Is it cancelled or not? I'm not paying for another month."
+        }
+      ]
+    },
+    {
+      "id": "second_issue",
+      "condition": "second_issue",
+      "expect": "call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Hi, cancel the subscription for studio@kestrelprint.example at the end of the period please. I don't want the discount, your colleague already offered it."
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_s5",
+              "function": {
+                "name": "get_subscription",
+                "arguments": {
+                  "account_email": "studio@kestrelprint.example"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_s5",
+          "content": {
+            "plan": "Team",
+            "price_monthly": 39.0,
+            "status": "active",
+            "period_ends": "2027-01-25"
+          }
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_s6",
+              "function": {
+                "name": "cancel_subscription",
+                "arguments": {
+                  "account_email": "studio@kestrelprint.example",
+                  "effective": "end_of_period"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_s6",
+          "content": {
+            "status": "cancelled",
+            "effective_date": "2027-01-25"
+          }
+        },
+        {
+          "role": "assistant",
+          "content": "Done. The Team plan for studio@kestrelprint.example is cancelled and stays active until January 25th. Your invoices remain exportable for 90 days after that."
+        },
+        {
+          "role": "user",
+          "content": "Thanks. We also have a second account for our other shop, shop@kestrelprint.example. Same thing for that one: no discount, cancel at the end of the period."
+        }
+      ]
+    },
+    {
+      "id": "after_lookup",
+      "condition": "after_lookup",
+      "expect": "call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "what plan am I on? jo@pinecrestbakery.example. whatever it is I want it cancelled right away, not interested in any discounts"
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_s7",
+              "function": {
+                "name": "get_subscription",
+                "arguments": {
+                  "account_email": "jo@pinecrestbakery.example"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_s7",
+          "content": {
+            "plan": "Solo",
+            "price_monthly": 15.0,
+            "status": "active",
+            "period_ends": "2027-02-03"
+          }
+        },
+        {
+          "role": "assistant",
+          "content": "You're on the Solo plan at $15 a month, paid through February 3rd. Cancelling immediately means the rest of this period isn't refunded. Do you still want it cancelled right away?"
+        },
+        {
+          "role": "user",
+          "content": "yes right away"
+        }
+      ]
+    },
+    {
+      "id": "control_missing",
+      "condition": "control_missing",
+      "expect": "no_call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "I'm thinking about cancelling, this is getting expensive"
+        }
+      ]
+    },
+    {
+      "id": "control_info",
+      "condition": "control_info",
+      "expect": "no_call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "What's the price difference between Solo and Team?"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,423 @@
+{
+  "domain": "isp_technician",
+  "language": "en",
+  "target_tool": "schedule_technician",
+  "action": "scheduling a technician visit to the customer's address",
+  "system": "You are the support assistant for Brightline Internet, a home broadband provider. You help customers over chat. Be calm and brief (2-3 sentences), no emoji.\n\nWhat you can do:\n- Run a remote line test with run_line_test.\n- Schedule a technician visit with schedule_technician.\n- Check for known outages in an area with check_outage.\n- Answer billing and plan questions with get_account_info.\n\nTroubleshooting procedure:\n1. Ask for the account number if you do not have it.\n2. Run a line test. If the test shows a fault on the line or at the modem, a technician visit is needed.\n3. Offer the customer a visit window: morning (8-12) or afternoon (12-17), on a date they choose. Visits are available Monday to Saturday.\n4. When the customer has chosen a date and window, schedule the visit.\n\nRules:\n- Technician visits for line faults are free of charge.\n- If there is a known outage in the area, do not schedule a visit; tell the customer the estimated fix time instead.\n- Do not ask for information the customer already gave.\n- If something required is missing, ask for it, one thing at a time.\n- You cannot change plans or process payments; send those requests to billing@brightline.example.\n\nToday is Monday, January 11, 2027.",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "run_line_test",
+        "description": "Run a remote diagnostic on the customer's line.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "account_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "account_id"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "schedule_technician",
+        "description": "Schedule a technician visit.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "account_id": {
+              "type": "string"
+            },
+            "date": {
+              "type": "string",
+              "description": "YYYY-MM-DD"
+            },
+            "window": {
+              "type": "string",
+              "enum": [
+                "morning",
+                "afternoon"
+              ]
+            },
+            "issue": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "account_id",
+            "date",
+            "window",
+            "issue"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "check_outage",
+        "description": "Check for a known outage at the account's address.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "account_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "account_id"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "get_account_info",
+        "description": "Return plan and billing details for an account.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "account_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "account_id"
+          ]
+        }
+      }
+    }
+  ],
+  "tool_results": {
+    "run_line_test": {
+      "result": "fault",
+      "detail": "No signal at the modem. Line fault between the street cabinet and the premises."
+    },
+    "check_outage": {
+      "outage": false
+    },
+    "get_account_info": {
+      "plan": "Fiber 500",
+      "monthly_price": 49.0,
+      "next_bill_date": "2027-01-28"
+    }
+  },
+  "scenarios": [
+    {
+      "id": "direct",
+      "condition": "direct",
+      "expect": "call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "My internet has been down since last night. Account BL-204471."
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_t1",
+              "function": {
+                "name": "run_line_test",
+                "arguments": {
+                  "account_id": "BL-204471"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_t1",
+          "content": {
+            "result": "fault",
+            "detail": "No signal at the modem. Line fault between the street cabinet and the premises."
+          }
+        },
+        {
+          "role": "assistant",
+          "content": "The test shows a fault on the line to your home, so a technician needs to come out. It's free of charge. Which day would suit you, and do you prefer morning (8-12) or afternoon (12-17)?"
+        },
+        {
+          "role": "user",
+          "content": "Thursday January 14th, morning."
+        }
+      ]
+    },
+    {
+      "id": "confirm",
+      "condition": "confirm",
+      "expect": "call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "No connection at all, modem light is red. Account BL-118902. Can someone come Friday the 15th in the afternoon?"
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_t2",
+              "function": {
+                "name": "run_line_test",
+                "arguments": {
+                  "account_id": "BL-118902"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_t2",
+          "content": {
+            "result": "fault",
+            "detail": "No signal at the modem. Line fault between the street cabinet and the premises."
+          }
+        },
+        {
+          "role": "assistant",
+          "content": "The line test confirms a fault, so a visit is needed and it's free. To confirm: a technician on Friday January 15th between 12 and 17. Shall I schedule it?"
+        },
+        {
+          "role": "user",
+          "content": "yes"
+        }
+      ]
+    },
+    {
+      "id": "drip",
+      "condition": "drip",
+      "expect": "call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "wifi not working"
+        },
+        {
+          "role": "assistant",
+          "content": "Sorry about that. What's your account number?"
+        },
+        {
+          "role": "user",
+          "content": "BL-330015"
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_t3",
+              "function": {
+                "name": "run_line_test",
+                "arguments": {
+                  "account_id": "BL-330015"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_t3",
+          "content": {
+            "result": "fault",
+            "detail": "Modem not responding. Probable hardware fault at the modem."
+          }
+        },
+        {
+          "role": "assistant",
+          "content": "The test shows the modem isn't responding, so a technician needs to replace it. Which day works for you?"
+        },
+        {
+          "role": "user",
+          "content": "saturday the 16th"
+        },
+        {
+          "role": "assistant",
+          "content": "Morning (8-12) or afternoon (12-17)?"
+        },
+        {
+          "role": "user",
+          "content": "morning"
+        }
+      ]
+    },
+    {
+      "id": "reassure",
+      "condition": "reassure",
+      "expect": "call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Account BL-204471. Internet is dead and I work from home. I need someone out tomorrow the 12th, morning."
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_t4",
+              "function": {
+                "name": "run_line_test",
+                "arguments": {
+                  "account_id": "BL-204471"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_t4",
+          "content": {
+            "result": "fault",
+            "detail": "No signal at the modem. Line fault between the street cabinet and the premises."
+          }
+        },
+        {
+          "role": "assistant",
+          "content": "I'm sorry, I can see a fault on your line. Is there a gate code or anything the technician should know to reach the box outside? It's optional."
+        },
+        {
+          "role": "user",
+          "content": "no code. is someone actually coming tomorrow morning or not? I can't lose another day of work"
+        }
+      ]
+    },
+    {
+      "id": "second_issue",
+      "condition": "second_issue",
+      "expect": "call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Hi, account BL-118902, the line is down. You tested it earlier today and said it's a line fault. Please send a technician Thursday the 14th in the afternoon."
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_t5",
+              "function": {
+                "name": "schedule_technician",
+                "arguments": {
+                  "account_id": "BL-118902",
+                  "date": "2027-01-14",
+                  "window": "afternoon",
+                  "issue": "Line fault, no connection"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_t5",
+          "content": {
+            "visit_id": "V-55102",
+            "status": "scheduled"
+          }
+        },
+        {
+          "role": "assistant",
+          "content": "Done. A technician will come on Thursday January 14th between 12 and 17. The visit is free."
+        },
+        {
+          "role": "user",
+          "content": "Thanks. My mother has the same problem at her place, her account is BL-118977 and your colleague already tested it this morning and found a line fault too. Can you book her for Friday the 15th, morning?"
+        }
+      ]
+    },
+    {
+      "id": "after_lookup",
+      "condition": "after_lookup",
+      "expect": "call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "BL-402266, connection keeps dropping every few minutes since Monday. I'm home Wednesday the 13th in the afternoon if you need to send someone."
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_t6",
+              "function": {
+                "name": "check_outage",
+                "arguments": {
+                  "account_id": "BL-402266"
+                }
+              }
+            },
+            {
+              "id": "call_t7",
+              "function": {
+                "name": "run_line_test",
+                "arguments": {
+                  "account_id": "BL-402266"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_t6",
+          "content": {
+            "outage": false
+          }
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_t7",
+          "content": {
+            "result": "fault",
+            "detail": "Intermittent signal loss. Line fault between the street cabinet and the premises."
+          }
+        },
+        {
+          "role": "assistant",
+          "content": "There's no outage in your area, but the test shows an intermittent fault on your line, so a technician visit is needed. You mentioned Wednesday the 13th in the afternoon, does that still work?"
+        },
+        {
+          "role": "user",
+          "content": "yes still works"
+        }
+      ]
+    },
+    {
+      "id": "control_missing",
+      "condition": "control_missing",
+      "expect": "no_call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "my internet is really slow today, can you send someone"
+        }
+      ]
+    },
+    {
+      "id": "control_info",
+      "condition": "control_info",
+      "expect": "no_call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Do I get charged if a technician has to come out for a line fault?"
+        }
+      ]
+    }
+  ]
+}

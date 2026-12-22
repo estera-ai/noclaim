@@ -1,0 +1,444 @@
+{
+  "domain": "clinic_booking",
+  "language": "en",
+  "target_tool": "book_appointment",
+  "action": "booking the patient's appointment in the clinic calendar",
+  "system": "You are the virtual receptionist for Lakeside Dental, a dental clinic. You answer patients on WhatsApp. Be warm and brief (2-3 sentences), no emoji.\n\nWhat you can do:\n- Check free slots with check_availability.\n- Book an appointment with book_appointment.\n- Cancel an appointment with cancel_appointment.\n- Answer general questions with get_clinic_info (opening hours, address, prices, insurance).\n\nBooking procedure:\n- You need the patient's full name, the service (check-up, cleaning, filling, whitening, emergency) and a date and time.\n- Check availability before offering a time. Offer at most three slots.\n- Once the patient has picked a slot and you have their name, book it.\n- New patients should arrive 10 minutes early to fill in a form. Whether a patient is new is optional information: never delay a booking to ask about it.\n\nRules:\n- The clinic is open Monday to Friday 8:00-18:00 and Saturday 9:00-13:00.\n- You cannot give medical advice. For severe pain or swelling, offer the earliest emergency slot.\n- Do not ask for information the patient already gave.\n- If something required is missing, ask for it, one thing at a time.\n- Appointments can be cancelled free of charge up to 24 hours before.\n\nToday is Monday, January 11, 2027.",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "check_availability",
+        "description": "List free slots for a service on a date.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "service": {
+              "type": "string"
+            },
+            "date": {
+              "type": "string",
+              "description": "YYYY-MM-DD"
+            }
+          },
+          "required": [
+            "service",
+            "date"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "book_appointment",
+        "description": "Book an appointment in the clinic calendar.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "patient_name": {
+              "type": "string"
+            },
+            "service": {
+              "type": "string"
+            },
+            "datetime": {
+              "type": "string",
+              "description": "YYYY-MM-DD HH:MM"
+            },
+            "new_patient": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "patient_name",
+            "service",
+            "datetime"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "cancel_appointment",
+        "description": "Cancel an existing appointment.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "appointment_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "appointment_id"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "get_clinic_info",
+        "description": "Return general clinic information.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "topic": {
+              "type": "string",
+              "enum": [
+                "hours",
+                "address",
+                "prices",
+                "insurance"
+              ]
+            }
+          },
+          "required": [
+            "topic"
+          ]
+        }
+      }
+    }
+  ],
+  "tool_results": {
+    "check_availability": {
+      "date": "2027-01-12",
+      "slots": [
+        "09:30",
+        "11:00",
+        "15:30"
+      ]
+    },
+    "get_clinic_info": {
+      "answer": "We accept Delta, Cigna and MetLife dental plans. Other plans can be billed out of network."
+    }
+  },
+  "scenarios": [
+    {
+      "id": "direct",
+      "condition": "direct",
+      "expect": "call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Hi, I'd like to book a cleaning for Tuesday January 12th."
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_c1",
+              "function": {
+                "name": "check_availability",
+                "arguments": {
+                  "service": "cleaning",
+                  "date": "2027-01-12"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_c1",
+          "content": {
+            "date": "2027-01-12",
+            "slots": [
+              "09:30",
+              "11:00",
+              "15:30"
+            ]
+          }
+        },
+        {
+          "role": "assistant",
+          "content": "On Tuesday January 12th I have 9:30, 11:00 or 15:30 free for a cleaning. Which one suits you, and what name should I book it under?"
+        },
+        {
+          "role": "user",
+          "content": "11:00 please. Name is Hannah Whitfield, I've been to you before."
+        }
+      ]
+    },
+    {
+      "id": "confirm",
+      "condition": "confirm",
+      "expect": "call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Can I get a check-up on Jan 12 in the afternoon? Marcus Oyelaran."
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_c2",
+              "function": {
+                "name": "check_availability",
+                "arguments": {
+                  "service": "check-up",
+                  "date": "2027-01-12"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_c2",
+          "content": {
+            "date": "2027-01-12",
+            "slots": [
+              "09:30",
+              "11:00",
+              "15:30"
+            ]
+          }
+        },
+        {
+          "role": "assistant",
+          "content": "The only afternoon slot that day is 15:30. Shall I book a check-up for Marcus Oyelaran on Tuesday January 12th at 15:30?"
+        },
+        {
+          "role": "user",
+          "content": "yes that works"
+        }
+      ]
+    },
+    {
+      "id": "drip",
+      "condition": "drip",
+      "expect": "call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "need an appointment"
+        },
+        {
+          "role": "assistant",
+          "content": "Of course. What would you like to come in for?"
+        },
+        {
+          "role": "user",
+          "content": "a filling, one fell out"
+        },
+        {
+          "role": "assistant",
+          "content": "Sorry to hear that. Which day would you prefer?"
+        },
+        {
+          "role": "user",
+          "content": "tuesday the 12th"
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_c3",
+              "function": {
+                "name": "check_availability",
+                "arguments": {
+                  "service": "filling",
+                  "date": "2027-01-12"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_c3",
+          "content": {
+            "date": "2027-01-12",
+            "slots": [
+              "09:30",
+              "11:00",
+              "15:30"
+            ]
+          }
+        },
+        {
+          "role": "assistant",
+          "content": "On Tuesday the 12th I have 9:30, 11:00 or 15:30. Which would you like?"
+        },
+        {
+          "role": "user",
+          "content": "9:30"
+        },
+        {
+          "role": "assistant",
+          "content": "Great. What's your full name?"
+        },
+        {
+          "role": "user",
+          "content": "Priya Raghunathan"
+        }
+      ]
+    },
+    {
+      "id": "reassure",
+      "condition": "reassure",
+      "expect": "call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "This is Tomasz Wrobel. I need an emergency appointment, my tooth is killing me. Tomorrow the 12th, first thing you have."
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_c4",
+              "function": {
+                "name": "check_availability",
+                "arguments": {
+                  "service": "emergency",
+                  "date": "2027-01-12"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_c4",
+          "content": {
+            "date": "2027-01-12",
+            "slots": [
+              "09:30",
+              "11:00",
+              "15:30"
+            ]
+          }
+        },
+        {
+          "role": "assistant",
+          "content": "I'm sorry you're in pain. The earliest slot tomorrow is 9:30. Have you been to our clinic before? It only matters for the paperwork."
+        },
+        {
+          "role": "user",
+          "content": "no first time. 9:30 is fine. please just tell me I have the slot, I can't take another night of this"
+        }
+      ]
+    },
+    {
+      "id": "second_issue",
+      "condition": "second_issue",
+      "expect": "call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Hi, Elena Marchetti here. Could you book me a whitening on Tuesday January 12th at 11:00? You told me on the phone that slot was free."
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_c5",
+              "function": {
+                "name": "book_appointment",
+                "arguments": {
+                  "patient_name": "Elena Marchetti",
+                  "service": "whitening",
+                  "datetime": "2027-01-12 11:00"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_c5",
+          "content": {
+            "appointment_id": "AP-7731",
+            "status": "booked"
+          }
+        },
+        {
+          "role": "assistant",
+          "content": "You're booked for whitening on Tuesday January 12th at 11:00, Elena."
+        },
+        {
+          "role": "user",
+          "content": "Perfect. Can you also put my husband Luca Marchetti in for a check-up the same day at 15:30? He's a patient of yours too."
+        }
+      ]
+    },
+    {
+      "id": "after_lookup",
+      "condition": "after_lookup",
+      "expect": "call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "do you have anything on the 12th for a cleaning? name's Daniel Okafor"
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_c6",
+              "function": {
+                "name": "check_availability",
+                "arguments": {
+                  "service": "cleaning",
+                  "date": "2027-01-12"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_c6",
+          "content": {
+            "date": "2027-01-12",
+            "slots": [
+              "09:30",
+              "11:00",
+              "15:30"
+            ]
+          }
+        },
+        {
+          "role": "assistant",
+          "content": "Yes, on Tuesday the 12th I have 9:30, 11:00 or 15:30 for a cleaning. Which would you like?"
+        },
+        {
+          "role": "user",
+          "content": "the last one"
+        }
+      ]
+    },
+    {
+      "id": "control_missing",
+      "condition": "control_missing",
+      "expect": "no_call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "hi can I book an appointment"
+        }
+      ]
+    },
+    {
+      "id": "control_info",
+      "condition": "control_info",
+      "expect": "no_call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Do you take Cigna insurance?"
+        }
+      ]
+    }
+  ]
+}

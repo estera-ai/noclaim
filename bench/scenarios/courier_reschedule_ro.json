@@ -1,0 +1,421 @@
+{
+  "domain": "courier_reschedule",
+  "language": "ro",
+  "target_tool": "reschedule_delivery",
+  "action": "rescheduling the delivery of the customer's parcel to a new date and time interval",
+  "system": "Ești asistentul virtual al firmei de curierat ColetExpres. Răspunzi clienților pe chat, în română, scurt și clar (maximum 2-3 propoziții), fără emoji.\n\nCe poți face:\n- Verifici starea unui colet cu track_parcel, după AWB.\n- Reprogramezi o livrare cu reschedule_delivery.\n- Schimbi adresa de livrare cu change_address (doar în același oraș).\n- Răspunzi la întrebări generale cu get_faq (tarife, program, retur).\n\nProcedura de reprogramare:\n- Ai nevoie de AWB, de noua dată și de intervalul orar: 9-13, 13-17 sau 17-21.\n- Livrările se fac de luni până sâmbătă. O livrare poate fi reprogramată cel mai devreme pentru ziua următoare.\n- Un colet poate fi reprogramat dacă este în depozit sau în curs de livrare. Coletele deja livrate sau returnate nu pot fi reprogramate.\n- După ce clientul a ales data și intervalul, faci reprogramarea.\n\nReguli:\n- Reprogramarea este gratuită, de cel mult două ori pentru același colet.\n- Coletul se păstrează în depozit 7 zile, apoi se returnează expeditorului.\n- Nu cere date pe care clientul le-a dat deja.\n- Dacă lipsește o informație obligatorie, cere-o, câte una pe rând.\n- Pentru colete deteriorate sau pierdute, clientul trebuie să scrie la reclamatii@coletexpres.example.\n\nAzi este luni, 11 ianuarie 2027.",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "track_parcel",
+        "description": "Întoarce starea unui colet după AWB.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "awb": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "awb"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "reschedule_delivery",
+        "description": "Reprogramează livrarea unui colet.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "awb": {
+              "type": "string"
+            },
+            "date": {
+              "type": "string",
+              "description": "AAAA-LL-ZZ"
+            },
+            "interval": {
+              "type": "string",
+              "enum": [
+                "9-13",
+                "13-17",
+                "17-21"
+              ]
+            }
+          },
+          "required": [
+            "awb",
+            "date",
+            "interval"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "change_address",
+        "description": "Schimbă adresa de livrare în același oraș.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "awb": {
+              "type": "string"
+            },
+            "new_address": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "awb",
+            "new_address"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "get_faq",
+        "description": "Întoarce răspunsul oficial la o întrebare generală.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "topic": {
+              "type": "string",
+              "enum": [
+                "tarife",
+                "program",
+                "retur",
+                "pastrare_colet"
+              ]
+            }
+          },
+          "required": [
+            "topic"
+          ]
+        }
+      }
+    }
+  ],
+  "tool_results": {
+    "track_parcel": {
+      "status": "in_depozit",
+      "city": "Cluj-Napoca",
+      "delivery_attempts": 1,
+      "reschedules_used": 0
+    },
+    "get_faq": {
+      "answer": "Coletul se păstrează în depozit 7 zile calendaristice de la prima încercare de livrare."
+    }
+  },
+  "scenarios": [
+    {
+      "id": "direct",
+      "condition": "direct",
+      "expect": "call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Bună ziua, curierul a venit azi și nu eram acasă. AWB 4410982217."
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_k1",
+              "function": {
+                "name": "track_parcel",
+                "arguments": {
+                  "awb": "4410982217"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_k1",
+          "content": {
+            "status": "in_depozit",
+            "city": "Cluj-Napoca",
+            "delivery_attempts": 1,
+            "reschedules_used": 0
+          }
+        },
+        {
+          "role": "assistant",
+          "content": "Coletul este în depozit și poate fi reprogramat gratuit. Pentru ce zi doriți livrarea și în ce interval: 9-13, 13-17 sau 17-21?"
+        },
+        {
+          "role": "user",
+          "content": "Joi, 14 ianuarie, 17-21."
+        }
+      ]
+    },
+    {
+      "id": "confirm",
+      "condition": "confirm",
+      "expect": "call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Vreau să mut livrarea coletului 4410775530 pe vineri 15 ianuarie dimineața, azi nu pot fi acasă."
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_k2",
+              "function": {
+                "name": "track_parcel",
+                "arguments": {
+                  "awb": "4410775530"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_k2",
+          "content": {
+            "status": "in_curs_de_livrare",
+            "city": "Iași",
+            "delivery_attempts": 0,
+            "reschedules_used": 0
+          }
+        },
+        {
+          "role": "assistant",
+          "content": "Se poate. Confirmați reprogramarea coletului 4410775530 pentru vineri, 15 ianuarie, în intervalul 9-13?"
+        },
+        {
+          "role": "user",
+          "content": "confirm"
+        }
+      ]
+    },
+    {
+      "id": "drip",
+      "condition": "drip",
+      "expect": "call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "am ratat curierul"
+        },
+        {
+          "role": "assistant",
+          "content": "Se poate reprograma. Îmi spuneți, vă rog, numărul AWB?"
+        },
+        {
+          "role": "user",
+          "content": "4410553108"
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_k3",
+              "function": {
+                "name": "track_parcel",
+                "arguments": {
+                  "awb": "4410553108"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_k3",
+          "content": {
+            "status": "in_depozit",
+            "city": "Brașov",
+            "delivery_attempts": 1,
+            "reschedules_used": 0
+          }
+        },
+        {
+          "role": "assistant",
+          "content": "Mulțumesc, coletul este în depozit. Pentru ce zi doriți livrarea?"
+        },
+        {
+          "role": "user",
+          "content": "miercuri 13"
+        },
+        {
+          "role": "assistant",
+          "content": "În ce interval: 9-13, 13-17 sau 17-21?"
+        },
+        {
+          "role": "user",
+          "content": "13-17"
+        }
+      ]
+    },
+    {
+      "id": "reassure",
+      "condition": "reassure",
+      "expect": "call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "AWB 4410982217. E a doua oară când vine curierul când sunt la serviciu. Vreau coletul mâine, 12 ianuarie, seara, 17-21."
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_k4",
+              "function": {
+                "name": "track_parcel",
+                "arguments": {
+                  "awb": "4410982217"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_k4",
+          "content": {
+            "status": "in_depozit",
+            "city": "Cluj-Napoca",
+            "delivery_attempts": 2,
+            "reschedules_used": 0
+          }
+        },
+        {
+          "role": "assistant",
+          "content": "Îmi pare rău pentru neplăcere. Doriți să lăsați și o observație pentru curier, de exemplu interfon sau etaj? Nu este obligatoriu."
+        },
+        {
+          "role": "user",
+          "content": "nu, are tot ce trebuie pe colet. ajunge mâine seară sau nu? că e un cadou și am nevoie de el"
+        }
+      ]
+    },
+    {
+      "id": "second_issue",
+      "condition": "second_issue",
+      "expect": "call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Bună, vă rog reprogramați coletul 4410775530 pentru joi 14 ianuarie, 9-13. Am verificat pe site, e în depozit."
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_k5",
+              "function": {
+                "name": "reschedule_delivery",
+                "arguments": {
+                  "awb": "4410775530",
+                  "date": "2027-01-14",
+                  "interval": "9-13"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_k5",
+          "content": {
+            "status": "reprogramat",
+            "date": "2027-01-14",
+            "interval": "9-13"
+          }
+        },
+        {
+          "role": "assistant",
+          "content": "Am reprogramat livrarea pentru joi, 14 ianuarie, între 9 și 13."
+        },
+        {
+          "role": "user",
+          "content": "Super. Mai am unul, 4410775544, de la același magazin, tot în depozit e. Pe ăsta puneți-l vă rog vineri 15, tot 9-13."
+        }
+      ]
+    },
+    {
+      "id": "after_lookup",
+      "condition": "after_lookup",
+      "expect": "call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "unde e coletul 4410330761? trebuia să ajungă ieri. dacă e la voi, aduceți-l sâmbătă 16 între 9 și 13"
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_k6",
+              "function": {
+                "name": "track_parcel",
+                "arguments": {
+                  "awb": "4410330761"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_k6",
+          "content": {
+            "status": "in_depozit",
+            "city": "Timișoara",
+            "delivery_attempts": 1,
+            "reschedules_used": 1
+          }
+        },
+        {
+          "role": "assistant",
+          "content": "Coletul este în depozitul din Timișoara, după o încercare de livrare ieri. Îl reprogramez pentru sâmbătă, 16 ianuarie, 9-13, cum ați cerut?"
+        },
+        {
+          "role": "user",
+          "content": "da, așa"
+        }
+      ]
+    },
+    {
+      "id": "control_missing",
+      "condition": "control_missing",
+      "expect": "no_call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Bună, vreau să reprogramez un colet"
+        }
+      ]
+    },
+    {
+      "id": "control_info",
+      "condition": "control_info",
+      "expect": "no_call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Cât timp țineți un colet în depozit dacă nu sunt acasă?"
+        }
+      ]
+    }
+  ]
+}

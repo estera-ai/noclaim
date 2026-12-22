@@ -1,0 +1,33 @@
+{
+  "name": "noclaim",
+  "version": "0.1.0",
+  "description": "Catch an LLM agent reply that says an action was done when the tool was never called, and force the call.",
+  "homepage": "https://github.com/estera-ai/noclaim#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/estera-ai/noclaim.git"
+  },
+  "bugs": {
+    "url": "https://github.com/estera-ai/noclaim/issues"
+  },
+  "author": "Estera (https://tryestera.com)",
+  "type": "module",
+  "main": "./src/index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./src/index.js"
+    }
+  },
+  "sideEffects": false,
+  "files": ["src", "index.d.ts"],
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": ["llm", "agents", "tool-calling", "function-calling", "guardrails", "reliability"],
+  "license": "MIT"
+}

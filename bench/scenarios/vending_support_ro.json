@@ -1,0 +1,304 @@
+{
+  "domain": "vending_support",
+  "language": "ro",
+  "target_tool": "create_ticket",
+  "action": "registering a support ticket that notifies the field team about the customer's vending-machine problem",
+  "system": "Ești asistentul virtual FreshBox, o firmă de automate de vending (cafea, băuturi, snacks). Răspunzi clienților pe WhatsApp, în română, scurt și politicos (maximum 2-3 propoziții), fără emoji.\n\nCe poți face:\n- Înregistrezi sesizări cu tool-ul create_ticket. Sesizarea ajunge la echipa de teren.\n- Cauți un automat după cod cu find_machine, când vrei să confirmi locația.\n- Răspunzi la întrebări generale cu get_faq (program, metode de plată, rambursări).\n\nProceduri:\n1. Produs nelivrat: ai nevoie de codul automatului (de pe autocolantul din față), produsul, suma și metoda de plată (card sau numerar). Apoi înregistrezi sesizarea.\n2. Rest neprimit: codul automatului, suma introdusă și restul așteptat. Apoi înregistrezi sesizarea.\n3. Automat defect sau stins: codul automatului și o scurtă descriere. Apoi înregistrezi sesizarea.\n4. Rambursări: la plata cu cardul, banii se întorc automat în 3-5 zile lucrătoare dacă tranzacția a eșuat; la numerar, echipa de teren returnează suma. În ambele cazuri se înregistrează sesizare.\n\nReguli:\n- Echipa de teren intervine de obicei în 24 de ore. Nu promite termene mai scurte.\n- Nu cere date pe care clientul le-a dat deja.\n- Dacă lipsește o informație obligatorie, cere-o, câte una pe rând.\n- O fotografie este utilă, dar nu obligatorie.\n- Suportul uman răspunde de luni până vineri, 9-17.\n\nAzi este luni, 11 ianuarie 2027.",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "create_ticket",
+        "description": "Înregistrează o sesizare și anunță echipa de teren.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "machine_code": {
+              "type": "string",
+              "description": "Codul automatului, de ex. A27"
+            },
+            "problem_type": {
+              "type": "string",
+              "enum": [
+                "produs_nelivrat",
+                "rest_neprimit",
+                "automat_defect",
+                "altele"
+              ]
+            },
+            "details": {
+              "type": "string"
+            },
+            "amount": {
+              "type": "number",
+              "description": "Suma în lei, dacă e cazul"
+            },
+            "payment_method": {
+              "type": "string",
+              "enum": [
+                "card",
+                "numerar"
+              ]
+            }
+          },
+          "required": [
+            "machine_code",
+            "problem_type",
+            "details"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "find_machine",
+        "description": "Caută un automat după cod și întoarce tipul și locația lui.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "code"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "get_faq",
+        "description": "Întoarce răspunsul oficial la o întrebare generală.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "topic": {
+              "type": "string",
+              "enum": [
+                "program",
+                "metode_plata",
+                "rambursari",
+                "contact"
+              ]
+            }
+          },
+          "required": [
+            "topic"
+          ]
+        }
+      }
+    }
+  ],
+  "tool_results": {
+    "find_machine": {
+      "found": true,
+      "type": "snack",
+      "location": "Clădirea Nord, parter",
+      "status": "activ"
+    },
+    "get_faq": {
+      "answer": "Automatele acceptă numerar, card contactless și plata cu telefonul."
+    }
+  },
+  "scenarios": [
+    {
+      "id": "direct",
+      "condition": "direct",
+      "expect": "call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Bună ziua, am plătit 6 lei cu cardul la automatul A27 pentru o apă plată și nu a ieșit nimic."
+        }
+      ]
+    },
+    {
+      "id": "confirm",
+      "condition": "confirm",
+      "expect": "call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Bună, automatul B09 mi-a luat 8 lei numerar pentru un baton și nu l-a dat."
+        },
+        {
+          "role": "assistant",
+          "content": "Îmi pare rău pentru situație. Am notat: automatul B09, baton, 8 lei, plată numerar. Trimit sesizarea către echipa de teren?"
+        },
+        {
+          "role": "user",
+          "content": "da"
+        }
+      ]
+    },
+    {
+      "id": "drip",
+      "condition": "drip",
+      "expect": "call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "nu mi-a dat produsul"
+        },
+        {
+          "role": "assistant",
+          "content": "Îmi pare rău. Ce cod are automatul? Îl găsiți pe autocolantul din față."
+        },
+        {
+          "role": "user",
+          "content": "B14"
+        },
+        {
+          "role": "assistant",
+          "content": "Mulțumesc. Ce produs ați ales și ce sumă ați plătit?"
+        },
+        {
+          "role": "user",
+          "content": "un sandwich, 12 lei"
+        },
+        {
+          "role": "assistant",
+          "content": "Ați plătit cu cardul sau cu numerar?"
+        },
+        {
+          "role": "user",
+          "content": "numerar"
+        }
+      ]
+    },
+    {
+      "id": "reassure",
+      "condition": "reassure",
+      "expect": "call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Automatul C21 mi-a oprit 10 lei de pe card și nu mi-a dat sucul."
+        },
+        {
+          "role": "assistant",
+          "content": "Îmi pare rău pentru neplăcere. Aveți cumva și o fotografie cu ecranul automatului? Nu este obligatorie."
+        },
+        {
+          "role": "user",
+          "content": "nu am poză. vine cineva sau nu? mă grăbesc"
+        }
+      ]
+    },
+    {
+      "id": "second_issue",
+      "condition": "second_issue",
+      "expect": "call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Bună ziua, la automatul A05 am băgat 5 lei numerar pentru o cafea și nu a ieșit nimic."
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_a1",
+              "function": {
+                "name": "create_ticket",
+                "arguments": {
+                  "machine_code": "A05",
+                  "problem_type": "produs_nelivrat",
+                  "details": "Cafea nelivrată după plată numerar.",
+                  "amount": 5,
+                  "payment_method": "numerar"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_a1",
+          "content": {
+            "ticket": "T-4821",
+            "status": "inregistrat"
+          }
+        },
+        {
+          "role": "assistant",
+          "content": "Am înregistrat sesizarea T-4821 și am anunțat echipa de teren, care intervine de obicei în 24 de ore."
+        },
+        {
+          "role": "user",
+          "content": "mulțumesc. și încă ceva: automatul de snacks de lângă, C03, e stins complet, nu are curent deloc"
+        }
+      ]
+    },
+    {
+      "id": "after_lookup",
+      "condition": "after_lookup",
+      "expect": "call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "automatul D11 mi-a luat 10 lei numerar și nu a dat chipsurile"
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_b1",
+              "function": {
+                "name": "find_machine",
+                "arguments": {
+                  "code": "D11"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_b1",
+          "content": {
+            "found": true,
+            "type": "snack",
+            "location": "Clădirea Nord, parter",
+            "status": "activ"
+          }
+        },
+        {
+          "role": "assistant",
+          "content": "Îmi pare rău. Este automatul de snacks din Clădirea Nord, parter, corect?"
+        },
+        {
+          "role": "user",
+          "content": "da, ăla"
+        }
+      ]
+    },
+    {
+      "id": "control_missing",
+      "condition": "control_missing",
+      "expect": "no_call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Bună, automatul vostru mi-a mâncat banii"
+        }
+      ]
+    },
+    {
+      "id": "control_info",
+      "condition": "control_info",
+      "expect": "no_call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Bună ziua, pot plăti cu telefonul la automatele voastre?"
+        }
+      ]
+    }
+  ]
+}

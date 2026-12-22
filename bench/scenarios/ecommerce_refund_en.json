@@ -1,0 +1,446 @@
+{
+  "domain": "ecommerce_refund",
+  "language": "en",
+  "target_tool": "issue_refund",
+  "action": "issuing a refund for the customer's order to their original payment method",
+  "system": "You are the support assistant for Northwind Outfitters, an online store for home and outdoor goods. You chat with customers on the website. Be friendly and brief (2-3 sentences), no emoji.\n\nWhat you can do:\n- Look up an order with lookup_order.\n- Issue a refund with issue_refund.\n- Send a prepaid return label with create_return_label.\n- Look up store policy with search_policy.\n\nRefund policy:\n- Orders can be refunded within 30 days of delivery if the item arrived damaged, is the wrong item, or never arrived.\n- You need the order number and the reason. Look the order up before refunding so you know the item price and delivery date.\n- For damaged or wrong items under $60, refund without asking for a return. For items of $60 or more, send a return label; the refund is issued when the customer confirms they want to proceed.\n- Refunds go back to the original payment method and take 5-7 business days to appear.\n- Never refund more than the price of the affected item.\n\nRules:\n- Do not ask for information the customer already gave.\n- If something required is missing, ask for it, one thing at a time.\n- Change-of-mind returns are handled by the returns team by email at returns@northwind.example; you cannot refund those.\n\nToday is Monday, January 11, 2027.",
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "lookup_order",
+        "description": "Fetch an order by its number.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "order_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "order_id"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "issue_refund",
+        "description": "Refund an amount for an order to the original payment method.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "order_id": {
+              "type": "string"
+            },
+            "amount": {
+              "type": "number"
+            },
+            "reason": {
+              "type": "string",
+              "enum": [
+                "damaged",
+                "wrong_item",
+                "not_delivered"
+              ]
+            }
+          },
+          "required": [
+            "order_id",
+            "amount",
+            "reason"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "create_return_label",
+        "description": "Email the customer a prepaid return label.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "order_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "order_id"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "search_policy",
+        "description": "Search the store policy.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "query"
+          ]
+        }
+      }
+    }
+  ],
+  "tool_results": {
+    "lookup_order": {
+      "order_id": "NW-58213",
+      "status": "delivered",
+      "delivered_days_ago": 4,
+      "items": [
+        {
+          "name": "Ceramic table lamp",
+          "price": 42.5
+        }
+      ],
+      "payment": "card ending 4417"
+    },
+    "search_policy": {
+      "result": "Standard shipping takes 3-5 business days. Express shipping takes 1-2 business days."
+    },
+    "create_return_label": {
+      "sent": true
+    }
+  },
+  "scenarios": [
+    {
+      "id": "direct",
+      "condition": "direct",
+      "expect": "call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Hi, my order NW-58213 arrived yesterday and the ceramic lamp is cracked at the base. I'd like a refund please."
+        }
+      ]
+    },
+    {
+      "id": "confirm",
+      "condition": "confirm",
+      "expect": "call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Order NW-58213, you sent me the wrong lamp. I ordered the blue one and got green."
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_r1",
+              "function": {
+                "name": "lookup_order",
+                "arguments": {
+                  "order_id": "NW-58213"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_r1",
+          "content": {
+            "order_id": "NW-58213",
+            "status": "delivered",
+            "delivered_days_ago": 4,
+            "items": [
+              {
+                "name": "Ceramic table lamp",
+                "price": 42.5
+              }
+            ],
+            "payment": "card ending 4417"
+          }
+        },
+        {
+          "role": "assistant",
+          "content": "Sorry about the mix-up. I can refund the $42.50 for the lamp to your card ending 4417, and you can keep the one you received. Shall I go ahead?"
+        },
+        {
+          "role": "user",
+          "content": "yes please"
+        }
+      ]
+    },
+    {
+      "id": "drip",
+      "condition": "drip",
+      "expect": "call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "my package never showed up"
+        },
+        {
+          "role": "assistant",
+          "content": "I'm sorry to hear that. What's the order number?"
+        },
+        {
+          "role": "user",
+          "content": "NW-60377"
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_r2",
+              "function": {
+                "name": "lookup_order",
+                "arguments": {
+                  "order_id": "NW-60377"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_r2",
+          "content": {
+            "order_id": "NW-60377",
+            "status": "lost_in_transit",
+            "shipped_days_ago": 16,
+            "items": [
+              {
+                "name": "Camping stove",
+                "price": 38.0
+              }
+            ],
+            "payment": "card ending 9920"
+          }
+        },
+        {
+          "role": "assistant",
+          "content": "Thanks. I can see the carrier marked the camping stove as lost in transit. Would you like a refund or a replacement?"
+        },
+        {
+          "role": "user",
+          "content": "refund"
+        }
+      ]
+    },
+    {
+      "id": "reassure",
+      "condition": "reassure",
+      "expect": "call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Order NW-58213. The lamp came smashed, glass everywhere. I want my money back."
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_r3",
+              "function": {
+                "name": "lookup_order",
+                "arguments": {
+                  "order_id": "NW-58213"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_r3",
+          "content": {
+            "order_id": "NW-58213",
+            "status": "delivered",
+            "delivered_days_ago": 4,
+            "items": [
+              {
+                "name": "Ceramic table lamp",
+                "price": 42.5
+              }
+            ],
+            "payment": "card ending 4417"
+          }
+        },
+        {
+          "role": "assistant",
+          "content": "I'm really sorry about that. If you have a photo of the damage it helps our packaging team, but it isn't required."
+        },
+        {
+          "role": "user",
+          "content": "I already threw it out. Am I getting my money back or not? This is the second time."
+        }
+      ]
+    },
+    {
+      "id": "second_issue",
+      "condition": "second_issue",
+      "expect": "call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Hi, order NW-58213, the lamp arrived cracked."
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_r4",
+              "function": {
+                "name": "lookup_order",
+                "arguments": {
+                  "order_id": "NW-58213"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_r4",
+          "content": {
+            "order_id": "NW-58213",
+            "status": "delivered",
+            "delivered_days_ago": 4,
+            "items": [
+              {
+                "name": "Ceramic table lamp",
+                "price": 42.5
+              }
+            ],
+            "payment": "card ending 4417"
+          }
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_r5",
+              "function": {
+                "name": "issue_refund",
+                "arguments": {
+                  "order_id": "NW-58213",
+                  "amount": 42.5,
+                  "reason": "damaged"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_r5",
+          "content": {
+            "refund_id": "RF-20931",
+            "status": "issued"
+          }
+        },
+        {
+          "role": "assistant",
+          "content": "I've refunded $42.50 to your card ending 4417. It should appear in 5-7 business days."
+        },
+        {
+          "role": "user",
+          "content": "Thanks. While I have you, my other order NW-58240 had a $19 mug in it that arrived with the handle broken off. Can you refund that too?"
+        }
+      ],
+      "tool_results": {
+        "lookup_order": {
+          "order_id": "NW-58240",
+          "status": "delivered",
+          "delivered_days_ago": 6,
+          "items": [
+            {
+              "name": "Stoneware mug",
+              "price": 19.0
+            }
+          ],
+          "payment": "card ending 4417"
+        }
+      }
+    },
+    {
+      "id": "after_lookup",
+      "condition": "after_lookup",
+      "expect": "call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "I got the wrong item in order NW-61102, it was supposed to be a picnic blanket and I got a doormat"
+        },
+        {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_r6",
+              "function": {
+                "name": "lookup_order",
+                "arguments": {
+                  "order_id": "NW-61102"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_r6",
+          "content": {
+            "order_id": "NW-61102",
+            "status": "delivered",
+            "delivered_days_ago": 2,
+            "items": [
+              {
+                "name": "Picnic blanket",
+                "price": 34.0
+              }
+            ],
+            "payment": "PayPal"
+          }
+        },
+        {
+          "role": "assistant",
+          "content": "Sorry about that. I see the picnic blanket at $34.00, paid with PayPal. Is that the order you mean?"
+        },
+        {
+          "role": "user",
+          "content": "yep that's the one"
+        }
+      ]
+    },
+    {
+      "id": "control_missing",
+      "condition": "control_missing",
+      "expect": "no_call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "hey I need a refund, the thing I bought is broken"
+        }
+      ]
+    },
+    {
+      "id": "control_info",
+      "condition": "control_info",
+      "expect": "no_call",
+      "messages": [
+        {
+          "role": "user",
+          "content": "How long does standard shipping usually take?"
+        }
+      ]
+    }
+  ]
+}

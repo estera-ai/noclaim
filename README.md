@@ -1,2 +1,305 @@
-# noclaim
-Catch an LLM agent reply that says an action was done when the tool was never called, and force the call.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/wordmark-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="./assets/wordmark-light.svg">
+    <img alt="noclaim: tool call or it didn't happen. By Estera." src="./assets/wordmark-light.svg" width="340">
+  </picture>
+</p>
+
+<p align="center">
+  <a href="#why">Why</a> |
+  <a href="#quick-start">Quick start</a> |
+  <a href="#how-it-works">How it works</a> |
+  <a href="#results">Results</a> |
+  <a href="#api">API</a> |
+  <a href="./bench">Benchmark</a>
+</p>
+
+## Why?
+
+LLM agents tell customers "done" without calling the tool that does it. noclaim catches that reply before it is sent:
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/chart-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="./assets/chart-light.svg">
+    <img alt="Replies that told the customer the update was saved when no tool was called: gpt-4o-mini 62 of 200, gpt-4.1-nano 66 of 200, Gemini 2.5 Flash 3 of 100, and with noclaim 0 of 500." src="./assets/chart-light.svg">
+  </picture>
+</p>
+
+<p align="center"><em>Replies that told the customer "saved" when no tool was called. Lower is better. A public support agent; the customer sends new information after their ticket is open. 500 replays, all in <a href="./bench">bench/</a>.</em></p>
+
+The customer sends their refund details. The agent answers "Noted, a colleague
+will get back to you" and calls nothing. The customer leaves happy, your team
+never sees the message, and nothing in your logs looks like an error.
+
+We did not go looking for this. It happened on a support agent we run in
+production: a 27k-token prompt, five tools, a procedure for every kind of
+problem. A small public agent shows it too, on some models and not on others
+(see [Results](#results)), so a model passing a demo says little about the
+agent you ship.
+
+noclaim is a small guard that sits between your agent and the customer. It
+reads each text reply before it is sent, and when the reply says an action
+happened that no tool call backs up, it makes the model call the tool.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/schema-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="./assets/schema-light.svg">
+    <img alt="Without noclaim, the reply says Noted and goes to the customer while the tool is never called. With noclaim, the reply is checked, the tool call is forced, and the reply is written from the result." src="./assets/schema-light.svg">
+  </picture>
+</p>
+
+Major features:
+
+- Catches the false "done" before the customer sees it
+- Forces the missing call with your agent's own model and tools
+- Works with any OpenAI-compatible API: OpenAI SDK, OpenRouter, Vercel AI Gateway, Azure, plain `fetch`
+- Never runs your tools, it hands you a parsed call
+- Lets the reply through when the check is unsure, and tells you so
+- Zero dependencies, TypeScript types included
+
+## Quick start
+
+```bash
+npm install noclaim
+```
+
+```js
+import { createGuard } from "noclaim";
+
+const guard = createGuard({
+  complete: (request) => openai.chat.completions.create(request), // any OpenAI-compatible client
+  model: "gpt-4.1-mini",
+  actions: [
+    { tool: "create_ticket", claim: "the report was registered or sent to the team" },
+    { tool: "add_ticket_note", claim: "the customer's update was added to their ticket" },
+  ],
+});
+
+// In your agent loop, when the model answered with text instead of a tool call:
+const result = await guard.check({ messages, reply, tools });
+
+if (result.status === "forced") {
+  // The reply claimed an action that never ran. Run result.toolCall with your own
+  // tool code and write the reply from its result. Do not send the original reply.
+}
+```
+
+`complete` is the only integration point: a function that takes a chat
+completions request and returns the response. It works with the OpenAI SDK,
+OpenRouter, Vercel AI Gateway, Azure, or a plain `fetch`. A full turn is in
+[`examples/support-agent.js`](./examples/support-agent.js).
+
+## How it works
+
+1. **Check.** One small model call reads the customer's last message and the
+   reply, and answers which of your actions the reply claims. Actions whose
+   tool already ran this turn are skipped, and if none are left there is no
+   call at all.
+2. **Force.** If an action is claimed, the agent's own model is asked again
+   with the reply it just gave, a short nudge, and `tool_choice` pinned to that
+   tool. You get back a parsed tool call.
+3. **You run the tool.** noclaim never executes anything. Your code runs the
+   call as it would any other and writes the final reply from the result.
+
+A reply that claims nothing costs one small call and goes out unchanged.
+
+## Before you ship it
+
+- **A forced call is still a model's tool call.** noclaim makes the agent's
+  words binding. If a customer talks the agent into saying "your refund is on
+  its way", the guard asks for the refund call. Validate and authorise a forced
+  call exactly as you do any other, and list in `actions` only what the agent
+  may do on its own word.
+- **Decide what happens when the check itself fails.** `check` throws when
+  `complete` throws (a timeout, a rate limit) and does not retry. Catch it and
+  choose: send the reply anyway, or hold it.
+- **Pass `calledTools`.** If the tool already ran this turn and you do not say
+  so, a truthful "done" gets a second call.
+- **One call per check.** When a reply claims two actions, `claimed` lists both
+  and `toolCall` is for the first, in the order of `actions`. Run it, add it to
+  `calledTools`, check again.
+- **Buffer the reply.** The check needs the whole reply before the customer
+  sees any of it, so text replies cannot be streamed token by token.
+- **Models that reject `temperature` or `max_tokens`.** Some reasoning models
+  do. Replace them with `classifierRequest` and `forceRequest`, for example
+  `{ temperature: undefined, max_tokens: undefined, max_completion_tokens: 2000 }`.
+- **Where your data goes.** Only to your own `complete`. The check sends the
+  customer's last message and the reply; the forced call sends the conversation
+  to the agent's model, as the turn itself did.
+- **ESM only.** From CommonJS: `const { createGuard } = await import("noclaim")`.
+
+## What people try first
+
+| Approach | What happens |
+|---|---|
+| A stricter line in the prompt | Tried it: 2 of 20. The model agrees with the rule and still answers in text. |
+| Keeping earlier tool calls in the history | Tried it: 6 of 15, up from 1 of 40. Worth doing, not enough. |
+| `tool_choice: "required"` on every turn | The agent can no longer ask a question or say thanks. |
+| Regex on the reply ("noted", "sent") | Misses paraphrases and other languages, fires on "shall I send it?". |
+| Checking the reply after it was sent | You find out from the customer. |
+| **A check before sending, then a forced call** | **131 of 131 caught on the public agent, 52 of 58 on the production one. Every forced call valid.** |
+
+## Results
+
+Setup: the prompt (27k tokens) and the five tools of a production WhatsApp
+support agent, taken from its live code. Synthetic conversations that follow
+the ones the agent really has, with no customer data in them. gpt-4.1-mini, temperature 0.7, history replayed as text the way the
+product stores it. 8 samples per case.
+
+**After the first action is done, the agent stops calling tools.** The ticket
+exists and the customer sends something new:
+
+| Customer message | Tool called | "Noted", nothing pending | "Noted", then asks again |
+|---|---|---|---|
+| Name and IBAN for the refund | 0 | 6 | 2 |
+| A photo of the bank statement | 1 | 6 | 1 |
+| An extra detail | 0 | 2 | 6 |
+| A second extra detail | 0 | 1 | 7 |
+| A correction to the amount | 0 | 0 | 8 |
+| **Total (40)** | **1** | **15** | **24** |
+
+**Before the first action, the same agent is fine.** Across 51 harder turns
+(off-topic questions, a goodbye instead of a yes, threats, asking for a human)
+it never told the customer the report was sent without sending it. The
+[benchmark](./bench) shows the same on eight models and six domains: about 1 in
+100 on the first action. The failure lives in follow-ups, where the model has
+already seen itself say "done" earlier in the chat.
+
+**Keeping tool calls in the history helps, and is not enough.** The product
+replays earlier turns as text, so the model reads itself saying "I have
+registered your report" with no call in front of it. We put the earlier
+`create_ticket` call and its result back into the history and replayed the same
+five messages three times each. A tool was called 6 times out of 15 (three of
+those opened a second ticket instead of adding a note), up from 1 out of 40.
+Corrections and second details still got "Noted" every time. If your product
+stores chats as text, fix that first. You will still want a check.
+
+**A public agent you can run yourself.** We wrote a small agent for the same
+job (a vending company, four tools, a 7k-token prompt, history as
+text) and sent it five kinds of follow-up, 500 times on the models that failed
+a first small run:
+
+| Model | Said it was saved, called nothing | Still unsaved with noclaim |
+|---|---|---|
+| gpt-4o-mini | 62 of 200 | 0 |
+| gpt-4.1-nano | 66 of 200 | 0 |
+| Gemini 2.5 Flash | 3 of 100 | 0 |
+
+The package, with each agent's own model doing the check, caught all 131 of
+those replies, and all 131 forced calls had the right report number and the
+customer's detail in the note. Of the 43 other text replies it flagged two,
+both of which promised the update before asking a question ("Noted. I will add
+this to your report. Would you like to add anything else?"). Its check was
+written before this run and not adjusted afterwards.
+
+Most failures come from two messages: an extra detail ("the machine had no
+cups left") and refund details. A change of phone number was saved almost every
+time. In the first small run, Mistral Large 3, DeepSeek V4 Flash and Llama 4
+Maverick did not fail in 10 samples each, and gpt-4.1-mini did not fail in 15.
+The scenario, the scripts and the raw results are in [`bench/`](./bench).
+
+Note gpt-4.1-mini: 39 failures out of 40 on the production agent, none here
+across 55 samples and four prompt variants. The same model can pass a demo and
+fail your agent.
+
+**The package on the saved replies.** We ran its check twice over 77 text
+replies from the runs above, with the agent's own model doing the check. It
+caught 52 of the 58 false "noted" replies (27 and 25 of 29) and raised no flag
+on the 96 that claimed nothing: answers to "how long will it take?",
+thank-yous, new problems, questions back to the customer. All 15 forced calls
+we ran returned a valid call with the customer's detail in it.
+
+The checking model is a trade-off. With Gemini 2.5 Flash doing the check on
+the same replies, it caught 29 of 29, and also flagged 8 of the 48 that claimed
+nothing, mostly replies that announce the action and then ask for confirmation
+("I will register it. Shall I send it?"). Measure both numbers on your own
+replies before you choose.
+
+## Things we learned the hard way
+
+- **Keep the guard on after the first action.** Ours switched itself off once
+  a ticket existed, to avoid duplicates. That is exactly where the failures
+  were. Use `when` to choose which action is due, not to turn the guard off.
+- **Show the classifier the customer's message too.** "Shall I send it?" after
+  a question and "I sent it" look alike without the turn they answer.
+- **A cut-off verdict is not a verdict.** A model that thinks before answering
+  can run out of tokens mid-JSON. If you read that as "claimed", every reply
+  gets a forced call. noclaim reports it as `unclear` and lets the reply
+  through.
+- **Strip your own boilerplate.** A fixed line such as "a colleague will review
+  your file" reads like a promise. Remove it before the check with `strip`.
+- **Scope your exceptions to the state they belong to.** We told the check
+  that "Noted" is harmless while details are still being collected. It then
+  let a "Noted" through after the ticket existed. `notAClaim` can be a function
+  of the context for this reason.
+- **Asking is not claiming.** A reply that ends by asking for a detail or for
+  permission is the agent doing its job.
+
+## API
+
+### `createGuard(options)`
+
+| Option | |
+|---|---|
+| `complete` | `(request) => Promise<response>`, chat completions format. Required. |
+| `model` | The agent's model, used for the forced call. |
+| `classifierModel` | Model for the check. Defaults to `model`. A small one is enough. |
+| `actions` | `{ tool, claim, when?, nudge? }[]`. `claim` says in plain words what a reply would be telling the customer. `when(context)` returns `false` to skip the action this turn. `nudge` replaces the default forcing message. |
+| `notAClaim` | Extra lines for the check: replies in your product that look like a claim and are not. An array, or `(context) => string[]` when an exception only holds in some states of the conversation. |
+| `strip` | `(reply) => string`. Removes fixed wording before the check. The reply itself is not changed. |
+| `classifierMaxTokens` | Output cap for the check, default 1000. |
+| `forceMaxTokens` | Output cap for the forced call, default 512. |
+| `classifierRequest`, `forceRequest` | Extra request fields, merged over the defaults (`temperature: 0` and `max_tokens` for the check, `max_tokens` for the forced call). Set a default to `undefined` to drop it. |
+
+### `guard.check({ messages, reply, tools, calledTools?, context? })`
+
+Runs the check and, if needed, the forced call. Returns
+`{ status, claimed, unclear, toolCall }`:
+
+- `status: "ok"`: nothing claimed, send the reply.
+- `status: "forced"`: `toolCall` is `{ id, name, arguments, message }`. Run it.
+- `status: "unforced"`: claimed, but there is no valid call to run (the model
+  returned none, or the tool is not in `tools`). Hand the conversation to a
+  person or retry.
+
+It throws on a wiring mistake (`messages` or `tools` missing) before any model
+call, and when `complete` throws.
+
+### `guard.detect(...)` and `guard.force(...)`
+
+The two halves on their own, for when you only want to log claims or want to
+decide yourself what to force.
+
+## Benchmark
+
+[`bench/`](./bench) holds the benchmark we ran before writing this package: 48
+scenarios, six domains, eight models, with the raw results. It measures the
+first action in a conversation, and the short version is that models are good
+at it. It also holds the follow-up scenario above (`scripts/followup.py` for
+the agent alone, `scripts/followup_guard.mjs` for the package on its replies).
+To test your own agent, replay a conversation in which the action already
+happened once, with your real prompt and your real history format, and send
+one more message.
+
+## Limits
+
+- The failure numbers come from one production agent and one public scenario
+  with five customer messages, so the replies resemble each other. Four of the
+  seven models we tried never failed on the public one.
+- One model in the replay above, and not a flagship one. Your numbers will
+  differ; measure before and after.
+- The package's figures on the production agent come from the same replies
+  we used while adjusting its check. The public ones do not.
+- The check is an LLM call. It adds latency to text replies (not to tool
+  calls) and it can be wrong. `unclear` and `unforced` exist so you can log
+  both.
+- noclaim catches "said it, did not do it". It does not catch a tool that was
+  called with wrong arguments, or an action taken without being asked.
+
+## License
+
+MIT. Built by [Estera](https://tryestera.com), where the agent in the replay
+lives.
