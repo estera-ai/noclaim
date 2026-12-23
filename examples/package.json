@@ -1,0 +1,17 @@
+{
+  "name": "noclaim-examples",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "mock": "node mock-server.js"
+  },
+  "dependencies": {
+    "noclaim": "file:..",
+    "openai": "^7.82.1",
+    "ai": "^7.1.18",
+    "@ai-sdk/openai": "^4.0.143",
+    "@langchain/openai": "^1.9.1",
+    "@langchain/core": "^1.5.7",
+    "zod": "^4.6.7"
+  }
+}

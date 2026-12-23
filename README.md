@@ -84,8 +84,20 @@ if (result.status === "forced") {
 
 `complete` is the only integration point: a function that takes a chat
 completions request and returns the response. It works with the OpenAI SDK,
-OpenRouter, Vercel AI Gateway, Azure, or a plain `fetch`. A full turn is in
-[`examples/support-agent.js`](./examples/support-agent.js).
+OpenRouter, Vercel AI Gateway, Azure, or a plain `fetch`. With the Vercel AI SDK
+or LangChain it is a short adapter.
+
+A full turn for each, in [`examples/`](./examples):
+
+| Client | Example |
+| --- | --- |
+| OpenAI SDK | [`openai-sdk.js`](./examples/openai-sdk.js) |
+| Vercel AI SDK | [`vercel-ai-sdk.js`](./examples/vercel-ai-sdk.js) |
+| LangChain | [`langchain.js`](./examples/langchain.js) |
+| Plain `fetch` | [`support-agent.js`](./examples/support-agent.js) |
+
+The first three also run without an API key, against a scripted mock server: see
+[`examples/README.md`](./examples/README.md).
 
 ## How it works
 
