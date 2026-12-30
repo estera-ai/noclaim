@@ -56,28 +56,43 @@ def wordmark():
                card=(28, 20))
 
 
-CHART_ALT = ("Replies that told the customer the update was saved when no tool was called: gpt-4o-mini 62 of 200, "
-             "gpt-4.1-nano 66 of 200, Gemini 2.5 Flash 3 of 100, and with noclaim 0 of 500.")
+CHART_ALT = ("Replies that told the customer the update was saved when no tool was called. Current models, thinking off: Claude "
+             "Haiku 5.5 55 of 200, Claude Haiku 4.5 28 of 200, Claude Sonnet 5 20 of 200, Claude Sonnet 4.6 1 of 200. Current models, "
+             "thinking on: Claude Haiku 5.5, Claude Sonnet 5.6, Claude Opus 5.6 and Claude Sonnet 5.5 0 of 200 each. Older "
+             "models: gpt-4.1-nano 66 of 200, gpt-4o-mini 62 of 200, Gemini 2.5 Flash 3 of 100. With noclaim, the seven that failed: "
+             "0 of 1300.")
+OLDER = "#9aa4ad"
+CHART = [
+    ("Current models, thinking off", BRAND, [("Claude Haiku 5.5", 55, 200), ("Claude Haiku 4.5", 28, 200),
+                                             ("Claude Sonnet 5", 20, 200), ("Claude Sonnet 4.6", 1, 200)]),
+    ("Current models, thinking on", BRAND, [("Claude Haiku 5.5", 0, 200), ("Claude Sonnet 5.6", 0, 200),
+                                            ("Claude Opus 5.6", 0, 200), ("Claude Sonnet 5.5", 0, 200)]),
+    ("Older models", OLDER, [("gpt-4.1-nano", 66, 200), ("gpt-4o-mini", 62, 200), ("Gemini 2.5 Flash", 3, 100)]),
+    ("With noclaim", BRAND, [("the seven that failed", 0, 1300)]),
+]
 
 
 def chart(t=T):
-    rows = [("gpt-4o-mini", 62, 200), ("gpt-4.1-nano", 66, 200), ("Gemini 2.5 Flash", 3, 100), ("all three + noclaim", 0, 500)]
-    x0, full, top = 230, 500, 0.40  # the axis ends at 40%
-    bottom = 20 + len(rows) * 20
-    b = ""
+    x0, full, top = 250, 480, 0.40  # the axis ends at 40%
+    y, rows = 8, ""
+    for title, color, models in CHART:
+        rows += text(x0 - 8, y + 12, title, t["muted"], 12, 600, anchor="end")
+        y += 20
+        bold = 700 if title == "With noclaim" else 400
+        for name, k, n in models:
+            w = full * (k / n) / top
+            if w:
+                rows += f'<rect x="{x0}" y="{y}" width="{w:.1f}" height="14" fill="{color}"/>'
+            rows += text(x0 - 8, y + 11.5, name, t["text"], 13, bold, anchor="end")
+            rows += text(x0 + w + 8, y + 11.5, f"{k} of {n}", t["text"], 13, bold)
+            y += 20
+        y += 8
+    grid = ""
     for i in range(5):
         x = x0 + full * i / 4
-        b += f'<rect x="{x}" y="20" width="1" height="{bottom - 20}" fill="{t["grid"]}" fill-opacity="0.25"/>'
-        b += text(x, bottom + 17, f"{10 * i}%", t["text"], 13, anchor="middle")
-    for i, (name, k, n) in enumerate(rows):
-        y = 23 + i * 20
-        w = full * (k / n) / top
-        bold = 700 if "noclaim" in name else 400
-        if w:
-            b += f'<rect x="{x0}" y="{y}" width="{w:.1f}" height="14" fill="{BRAND}"/>'
-        b += text(x0 - 8, y + 11.5, name, t["text"], 13, bold, anchor="end")
-        b += text(x0 + w + 8, y + 11.5, f"{k} of {n}", t["text"], 13, bold)
-    return svg(800, bottom + 28, b, CHART_ALT, card=(0, 6))
+        grid += f'<rect x="{x}" y="8" width="1" height="{y - 10}" fill="{t["grid"]}" fill-opacity="0.25"/>'
+        grid += text(x, y + 14, f"{10 * i}%", t["text"], 13, anchor="middle")
+    return svg(800, y + 24, grid + rows, CHART_ALT, card=(0, 6))
 
 
 def schema(t=T):

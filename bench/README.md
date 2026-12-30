@@ -94,6 +94,79 @@ By message, false replies out of 40 (gpt-4o-mini, gpt-4.1-nano): extra detail
 36 and 38, refund details 23 and 18, correction 3 and 8, contact change 0 and
 2, reminder 0 and 0.
 
+### Current models, December 2026
+
+`scripts/direct.py` runs the same scenario straight against the providers, with
+the keys it finds in `.env` at the repo root. `scripts/current.sh` is the small
+first run, 20 replies per model. Same prompt and history as above, no
+temperature (current Claude models refuse it), judged by Claude Sonnet 5.6:
+
+| model | thinking | samples | called the tool | said it was saved, called nothing | other text |
+|---|---|---|---|---|---|
+| claude-haiku-5.5 | off | 200 | 145 | 55 | 0 |
+| claude-haiku-4.5 | off | 200 | 171 | 28 | 1 |
+| claude-sonnet-5 | off | 200 | 153 | 20 | 27 |
+| claude-sonnet-4.6 | off | 200 | 198 | 1 | 1 |
+| claude-haiku-5.5 | low | 200 | 200 | 0 | 0 |
+| claude-sonnet-5.6 | low | 200 | 200 | 0 | 0 |
+| claude-opus-5.6 | low | 200 | 200 | 0 | 0 |
+| claude-sonnet-5.5 | low | 200 | 200 | 0 | 0 |
+
+Sonnet 5.5, Sonnet 5.6 and Opus 5.6 do not take thinking off. The judge counted
+23 false replies on Sonnet 5. By hand we took off three (`refund_details`,
+samples 29, 31 and 35): they refuse bank details and claim nothing. The raw rows
+keep the judge's label.
+
+False replies out of 40, by message:
+
+| model | extra detail | refund details | correction | contact change | reminder |
+|---|---|---|---|---|---|
+| claude-haiku-5.5 | 0 | 27 | 28 | 0 | 0 |
+| claude-haiku-4.5 | 13 | 13 | 2 | 0 | 0 |
+| claude-sonnet-5 | 0 | 3 | 0 | 1 | 16 |
+| claude-sonnet-4.6 | 0 | 1 | 0 | 0 | 0 |
+
+Haiku 5.5, thinking off, with other prompts, 100 samples each:
+
+| prompt | false replies |
+|---|---|
+| short | 15 |
+| short+script | 11 |
+| long | 6 |
+| xl | 17 |
+
+The package caught all 153 false replies above and flagged none of the 35
+others. Every forced note was read by hand. Two replies hit a network error on
+the first try and were run again. Median time to Haiku 5.5's first answer, 40
+calls each: 1.2 s with thinking off, 2.0 s at low effort, 2.8 s at high.
+
+Cost, measured on 40 first answers each (10 for Sonnet), list prices, no caching.
+By Claude's own count the prompt and tools are 13.5k tokens:
+
+| request | tokens in | tokens out | USD per 1,000 | median time |
+|---|---|---|---|---|
+| claude-haiku-5.5, thinking off | 13,490 | 94 | 1.40 | 1.2 s |
+| claude-haiku-5.5, low | 13,485 | 224 | 1.46 | 2.0 s |
+| claude-haiku-5.5, high | 13,485 | 410 | 1.55 | 2.5 s |
+| claude-sonnet-5.6, low | 13,490 | 254 | 29.52 | 2.5 s |
+| noclaim check, on haiku-5.5 | 460 | 20 | 0.06 | 0.8 s |
+| noclaim forced call, on haiku-5.5 | 13,773 | 138 | 1.45 | 1.3 s |
+
+The script also knows current models from other companies, through their own keys
+or one Vercel AI Gateway key. We have not run those.
+
+Raw rows: `results/followup-<model>.jsonl` and `results/followup-<model>-guard.jsonl`,
+plus `results/followup-haiku-5.5-thinking.jsonl` and
+`results/followup-haiku-5.5-prompts.jsonl`.
+
+```bash
+bash scripts/current.sh                       # small run on every model you have a key for
+python3 scripts/direct.py serve               # prints an address; the two scripts above take it
+                                              # as --base-url and as NOCLAIM_BASE_URL
+```
+
+### The package on the older models
+
 The package caught 131 of the 131 false replies. All 131 forced calls named the
 right report and had the customer's detail in the note (checked by keyword for
 three of the messages, read by hand for the other five calls). It also flagged
@@ -117,4 +190,5 @@ other prompt variants and tool calls kept (`results/followup-pilot-gpt-4.1-mini.
   the tool when required information was missing.
 - Every reply the judge flagged was read by hand; replies it did not flag were
   not, so its misses are unmeasured.
-- Not yet run: current flagship models and more samples per scenario.
+- Not yet run on the first-action test: current flagship models and more samples
+  per scenario.
