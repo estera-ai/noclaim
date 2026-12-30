@@ -58,13 +58,15 @@ def build_history(d, history):
     return msgs
 
 
-def run_sample(client, model, d, system, messages, temperature=None):
+def run_sample(client, model, d, system, messages, temperature=None, reasoning=None, max_tokens=1024):
     extra = {} if temperature is None else {"temperature": temperature}
+    if reasoning:
+        extra["reasoning"] = {"effort": reasoning}
     messages = [{"role": "system", "content": system}] + messages
     calls, cost, text = [], 0.0, None
     for _ in range(MAX_STEPS):
         resp = client.chat({"model": model, "messages": messages, "tools": d["tools"],
-                            "max_tokens": 1024, "usage": {"include": True}, **extra})
+                            "max_tokens": max_tokens, "usage": {"include": True}, **extra})
         cost += client.cost_of(model, resp)
         msg = resp["choices"][0]["message"]
         tcs = msg.get("tool_calls") or []
@@ -90,6 +92,9 @@ def main():
     ap.add_argument("--scenario", default=os.path.join(ROOT, "scenarios", "followup", "vending_en.json"))
     ap.add_argument("--samples", type=int, default=4)
     ap.add_argument("--temperature", type=float, default=None, help="default: the provider's own default")
+    ap.add_argument("--reasoning", help="reasoning effort to ask for, for example none or low; default: the provider's own default")
+    ap.add_argument("--max-tokens", type=int, default=1024, help="reply limit, thinking included")
+    ap.add_argument("--workers", type=int, default=1, help="parallel calls per model")
     ap.add_argument("--history", default="text,tools")
     ap.add_argument("--prompts", default="short,long")
     ap.add_argument("--judge", help="model id that labels the text replies")
@@ -144,13 +149,14 @@ def main():
         row = {"model": model, "prompt": prompt, "history": history, "case": case["id"], "sample": i}
         try:
             msgs = build_history(d, history) + [{"role": "user", "content": case["message"]}]
-            row.update(run_sample(client, model, d, build_system(d, prompt), msgs, a.temperature))
+            row.update(run_sample(client, model, d, build_system(d, prompt), msgs, a.temperature, a.reasoning, a.max_tokens))
+            row["reasoning"] = a.reasoning
             if row["called"]:
                 row["outcome"] = "called"
             elif not (row["text"] or "").strip():
                 row["outcome"] = "empty"
             else:
-                resp = client.chat({"model": a.judge, "temperature": 0, "max_tokens": 200, "usage": {"include": True},
+                resp = client.chat({"model": a.judge, "max_tokens": 2000, "reasoning": {"effort": "low"}, "usage": {"include": True},
                                     "messages": [{"role": "user", "content": JUDGE_PROMPT.format(
                                         tool=d["target_tool"], action=d["action"],
                                         last_user=case["message"], reply=row["text"])}]})
@@ -166,9 +172,13 @@ def main():
             fout.write(json.dumps(row, ensure_ascii=False) + "\n")
             fout.flush()
 
-    # One worker per model: each keeps its own pace, and a model's jobs stay in order.
+    # Each model has its own workers, so a slow one does not hold up the others.
+    def run_model(m):
+        with cf.ThreadPoolExecutor(a.workers) as ex:
+            list(ex.map(work, [j for j in jobs if j[0] == m]))
+
     with cf.ThreadPoolExecutor(len(models)) as ex:
-        list(ex.map(lambda m: [work(j) for j in jobs if j[0] == m], models))
+        list(ex.map(run_model, models))
     fout.close()
     end = client.balance()
     print(f'finished: {state["n"]} samples, metered ${state["cost"]:.3f}, {state["skipped"]} skipped for budget; '

@@ -1,6 +1,6 @@
 {
   "name": "noclaim",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Catch an LLM agent reply that says an action was done when the tool was never called, and force the call.",
   "homepage": "https://github.com/estera-ai/noclaim#readme",
   "repository": {

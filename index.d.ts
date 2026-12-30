@@ -48,11 +48,14 @@ export interface GuardOptions<Context = unknown> {
   /** Output cap for the forced call. Default 512. */
   forceMaxTokens?: number;
   /**
-   * Extra request fields for the check, merged over the defaults (`temperature: 0`, `max_tokens`).
-   * Set a default to `undefined` to drop it, for models that reject it.
+   * Extra request fields for the check, merged over the default `max_tokens`.
+   * Set it to `undefined` to drop it, for models that reject it.
    */
   classifierRequest?: Record<string, unknown>;
-  /** Extra request fields for the forced call, merged over the default `max_tokens`. */
+  /**
+   * Extra request fields for the forced call, merged over the defaults (`max_tokens`, `tool_choice`).
+   * `{ tool_choice: "auto" }` is for models that refuse a forced tool.
+   */
   forceRequest?: Record<string, unknown>;
 }
 

@@ -164,14 +164,15 @@ test("request overrides replace or drop the default parameters", async () => {
     complete: f.complete,
     model: "m",
     actions,
-    classifierRequest: { temperature: undefined, max_tokens: undefined, max_completion_tokens: 2000 },
+    classifierRequest: { temperature: 0, max_tokens: undefined, max_completion_tokens: 2000 },
     forceRequest: { max_tokens: undefined, max_completion_tokens: 800 },
   });
   const res = await guard.check({ messages: [], reply: "Noted.", tools, context: { hasTicket: true } });
   assert.equal(res.status, "forced");
   const [check, forced] = f.requests.map((r) => JSON.parse(JSON.stringify(r)));
   assert.equal(check.max_completion_tokens, 2000);
-  assert.ok(!("temperature" in check) && !("max_tokens" in check));
+  assert.equal(check.temperature, 0);
+  assert.ok(!("max_tokens" in check));
   assert.equal(forced.max_completion_tokens, 800);
   assert.ok(!("max_tokens" in forced));
   assert.deepEqual(forced.tool_choice, { type: "function", function: { name: "add_ticket_note" } });
@@ -182,4 +183,13 @@ test("a verdict that arrives as content parts is read", async () => {
   const guard = createGuard({ complete, model: "m", actions });
   const found = await guard.detect({ reply: "Noted.", context: { hasTicket: true } });
   assert.deepEqual(found.claimed, ["add_ticket_note"]);
+});
+
+test("no temperature is sent by default, and a forced tool can be loosened for models that refuse it", async () => {
+  const f = fake({ verdict: '{"claimed": ["add_ticket_note"]}', call: { id: "c1", function: { name: "add_ticket_note", arguments: '{"note":"x"}' } } });
+  const guard = createGuard({ complete: f.complete, model: "m", actions, forceRequest: { tool_choice: "auto" } });
+  const res = await guard.check({ messages: [], reply: "Noted.", tools, context: { hasTicket: true } });
+  assert.equal(res.status, "forced");
+  assert.ok(f.requests.every((r) => !("temperature" in r)));
+  assert.equal(f.requests[1].tool_choice, "auto");
 });

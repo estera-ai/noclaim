@@ -76,7 +76,6 @@ export function createGuard(options) {
     if (!text || open.length === 0) return { claimed: [], unclear: false, raw: null };
     const response = await complete({
       model: classifierModel,
-      temperature: 0,
       max_tokens: classifierMaxTokens,
       ...classifierRequest,
       messages: [
@@ -101,6 +100,7 @@ export function createGuard(options) {
     const response = await complete({
       model,
       max_tokens: forceMaxTokens,
+      tool_choice: { type: "function", function: { name: tool } },
       ...forceRequest,
       messages: [
         ...messages,
@@ -108,7 +108,6 @@ export function createGuard(options) {
         { role: "user", content: action.nudge ?? DEFAULT_NUDGE(action) },
       ],
       tools,
-      tool_choice: { type: "function", function: { name: tool } },
     });
     const message = response?.choices?.[0]?.message;
     const call = message?.tool_calls?.find((c) => c?.function?.name === tool);

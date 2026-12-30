@@ -22,6 +22,12 @@ OPENAI_API_KEY=... node openai-sdk.js
 reply varies: sometimes the model calls the tool by itself and noclaim has
 nothing to do.
 
+On Claude, through its OpenAI-compatible endpoint:
+
+```bash
+BASE_URL=https://api.anthropic.com/v1 API_KEY=... MODEL=claude-haiku-5-5 node support-agent.js
+```
+
 ## Without an API key
 
 `mock-server.js` is a scripted stand-in for the API. It is not a model: its

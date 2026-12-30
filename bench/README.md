@@ -94,6 +94,39 @@ By message, false replies out of 40 (gpt-4o-mini, gpt-4.1-nano): extra detail
 36 and 38, refund details 23 and 18, correction 3 and 8, contact change 0 and
 2, reminder 0 and 0.
 
+### Current models, December 2026
+
+`scripts/direct.py` runs the same scenario straight against Anthropic, Google
+and OpenAI, with the keys it finds in `.env` at the repo root. `scripts/current.sh`
+is the small first run, 20 replies per model. Same prompt and history as above,
+no temperature (current Claude models refuse it), judged by Claude Sonnet 5.6:
+
+| model | samples | called the tool | said it was saved, called nothing |
+|---|---|---|---|
+| claude-haiku-5.5, thinking off | 200 | 145 | 55 |
+| claude-haiku-5.5, thinking on, low effort | 200 | 200 | 0 |
+| claude-sonnet-5.6, low effort | 20 | 20 | 0 |
+
+By message, out of 40 with thinking off: correction 28, refund details 27, the
+other three 0. The package caught 55 of 55, and each forced note has the new
+amount or the IBAN (all read by hand). One reply hit a network error on the
+first try and was run again. Median time to Haiku's first answer, 40 calls each:
+1.2 s with thinking off, 2.0 s at low effort, 2.8 s at high.
+
+Only Anthropic models so far: the script also knows Gemini 3.8 Flash, Gemini
+Helium and GPT-6 Luna, which we have not run.
+
+Raw rows: `results/followup-haiku-5.5.jsonl`, `results/followup-haiku-5.5-guard.jsonl`,
+`results/followup-haiku-5.5-thinking.jsonl` and `results/followup-sonnet-5.6.jsonl`.
+
+```bash
+bash scripts/current.sh                       # small run on every model you have a key for
+python3 scripts/direct.py serve               # prints an address; the two scripts above take it
+                                              # as --base-url and as NOCLAIM_BASE_URL
+```
+
+### The package on the older models
+
 The package caught 131 of the 131 false replies. All 131 forced calls named the
 right report and had the customer's detail in the note (checked by keyword for
 three of the messages, read by hand for the other five calls). It also flagged
@@ -117,4 +150,5 @@ other prompt variants and tool calls kept (`results/followup-pilot-gpt-4.1-mini.
   the tool when required information was missing.
 - Every reply the judge flagged was read by hand; replies it did not flag were
   not, so its misses are unmeasured.
-- Not yet run: current flagship models and more samples per scenario.
+- Not yet run on the first-action test: current flagship models and more samples
+  per scenario.

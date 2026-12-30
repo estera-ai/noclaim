@@ -56,12 +56,12 @@ def wordmark():
                card=(28, 20))
 
 
-CHART_ALT = ("Replies that told the customer the update was saved when no tool was called: gpt-4o-mini 62 of 200, "
-             "gpt-4.1-nano 66 of 200, Gemini 2.5 Flash 3 of 100, and with noclaim 0 of 500.")
+CHART_ALT = ("Replies that told the customer the update was saved when no tool was called: Claude Haiku 5.5 with thinking "
+             "off 55 of 200, gpt-4o-mini 62 of 200, gpt-4.1-nano 66 of 200, Gemini 2.5 Flash 3 of 100, and with noclaim 0 of 700.")
 
 
 def chart(t=T):
-    rows = [("gpt-4o-mini", 62, 200), ("gpt-4.1-nano", 66, 200), ("Gemini 2.5 Flash", 3, 100), ("all three + noclaim", 0, 500)]
+    rows = [("Claude Haiku 5.5, thinking off", 55, 200), ("gpt-4o-mini", 62, 200), ("gpt-4.1-nano", 66, 200), ("Gemini 2.5 Flash", 3, 100), ("all four + noclaim", 0, 700)]
     x0, full, top = 230, 500, 0.40  # the axis ends at 40%
     bottom = 20 + len(rows) * 20
     b = ""

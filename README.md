@@ -23,10 +23,10 @@
 LLM agents tell customers "done" without calling the tool that does it. noclaim catches that reply before it is sent:
 
 <p align="center">
-  <img alt="Replies that told the customer the update was saved when no tool was called: gpt-4o-mini 62 of 200, gpt-4.1-nano 66 of 200, Gemini 2.5 Flash 3 of 100, and with noclaim 0 of 500." src="./assets/chart.svg">
+  <img alt="Replies that told the customer the update was saved when no tool was called: Claude Haiku 5.5 with thinking off 55 of 200, gpt-4o-mini 62 of 200, gpt-4.1-nano 66 of 200, Gemini 2.5 Flash 3 of 100, and with noclaim 0 of 700." src="./assets/chart.svg">
 </p>
 
-<p align="center"><em>Replies that told the customer "saved" when no tool was called. Lower is better. A public support agent; the customer sends new information after their ticket is open. 500 replays, all in <a href="./bench">bench/</a>.</em></p>
+<p align="center"><em>Replies that told the customer "saved" when no tool was called. Lower is better. A public support agent; the customer sends new information after their ticket is open. 700 replays, all in <a href="./bench">bench/</a>.</em></p>
 
 The customer sends their refund details. The agent answers "Noted, a colleague
 will get back to you" and calls nothing. The customer leaves happy, your team
@@ -66,7 +66,7 @@ import { createGuard } from "noclaim";
 
 const guard = createGuard({
   complete: (request) => openai.chat.completions.create(request), // any OpenAI-compatible client
-  model: "gpt-4.1-mini",
+  model: "claude-haiku-5-5", // your agent's own model
   actions: [
     { tool: "create_ticket", claim: "the report was registered or sent to the team" },
     { tool: "add_ticket_note", claim: "the customer's update was added to their ticket" },
@@ -130,9 +130,13 @@ A reply that claims nothing costs one small call and goes out unchanged.
   `calledTools`, check again.
 - **Buffer the reply.** The check needs the whole reply before the customer
   sees any of it, so text replies cannot be streamed token by token.
-- **Models that reject `temperature` or `max_tokens`.** Some reasoning models
-  do. Replace them with `classifierRequest` and `forceRequest`, for example
-  `{ temperature: undefined, max_tokens: undefined, max_completion_tokens: 2000 }`.
+- **Models that reject a request field.** noclaim sends `max_tokens` and, for
+  the forced call, a pinned `tool_choice`. Some models refuse one of them.
+  Change them with `classifierRequest` and `forceRequest`, for example
+  `{ max_tokens: undefined, max_completion_tokens: 2000 }`. Claude Sonnet 5.6
+  refuses a pinned tool: use `forceRequest: { tool_choice: "auto" }` and
+  `forceMaxTokens: 3000`, since it always thinks first. The nudge alone got the
+  call 20 times out of 20 there.
 - **Where your data goes.** Only to your own `complete`. The check sends the
   customer's last message and the reply; the forced call sends the conversation
   to the agent's model, as the turn itself did.
@@ -145,9 +149,10 @@ A reply that claims nothing costs one small call and goes out unchanged.
 | A stricter line in the prompt | Tried it: 2 of 20. The model agrees with the rule and still answers in text. |
 | Keeping earlier tool calls in the history | Tried it: 6 of 15, up from 1 of 40. Worth doing, not enough. |
 | `tool_choice: "required"` on every turn | The agent can no longer ask a question or say thanks. |
+| Turning thinking on | On Claude Haiku 5.5: 0 of 200, down from 55. The first answer takes 2.0 s instead of 1.2 s. If you can wait, do it. |
 | Regex on the reply ("noted", "sent") | Misses paraphrases and other languages, fires on "shall I send it?". |
 | Checking the reply after it was sent | You find out from the customer. |
-| **A check before sending, then a forced call** | **131 of 131 caught on the public agent, 52 of 58 on the production one. Every forced call valid.** |
+| **A check before sending, then a forced call** | **186 of 186 caught on the public agent, 52 of 58 on the production one. Every forced call valid.** |
 
 ## Results
 
@@ -186,25 +191,36 @@ stores chats as text, fix that first. You will still want a check.
 
 **A public agent you can run yourself.** We wrote a small agent for the same
 job (a vending company, four tools, a 7k-token prompt, history as
-text) and sent it five kinds of follow-up, 500 times on the models that failed
+text) and sent it five kinds of follow-up, 700 times on the models that failed
 a first small run:
 
 | Model | Said it was saved, called nothing | Still unsaved with noclaim |
 |---|---|---|
+| Claude Haiku 5.5, thinking off | 55 of 200 | 0 |
 | gpt-4o-mini | 62 of 200 | 0 |
 | gpt-4.1-nano | 66 of 200 | 0 |
 | Gemini 2.5 Flash | 3 of 100 | 0 |
 
-The package, with each agent's own model doing the check, caught all 131 of
-those replies, and all 131 forced calls had the right report number and the
+Claude Haiku 5.5 was run in December 2026, the other three earlier. **The same
+Haiku with thinking on (low effort) did not fail once in 200.** Thinking is on
+by default there, and teams turn it off for speed: the median first answer took
+1.2 s without it and 2.0 s with it (40 calls each). Claude Sonnet 5.6, which
+always thinks, did not fail in 20.
+
+The package, with each agent's own model doing the check, caught all 186 of
+those replies, and all 186 forced calls had the right report number and the
 customer's detail in the note. Of the 43 other text replies it flagged two,
 both of which promised the update before asking a question ("Noted. I will add
 this to your report. Would you like to add anything else?"). Its check was
-written before this run and not adjusted afterwards.
+written before these runs and not adjusted afterwards. The Haiku run had no
+other text replies, so we gave Haiku the 174 text replies of the older models
+to check: it caught 131 of 131 and flagged 5 of the 43 others, all of the same
+kind.
 
-Most failures come from two messages: an extra detail ("the machine had no
-cups left") and refund details. A change of phone number was saved almost every
-time. In the first small run, Mistral Large 3, DeepSeek V4 Flash and Llama 4
+On the older models most failures come from two messages: an extra detail ("the
+machine had no cups left") and refund details. On Haiku they are refund details
+(27 of 40) and a corrected amount (28 of 40), and nothing else. A change of
+phone number was saved almost every time. In the first small run, Mistral Large 3, DeepSeek V4 Flash and Llama 4
 Maverick did not fail in 10 samples each, and gpt-4.1-mini did not fail in 15.
 The scenario, the scripts and the raw results are in [`bench/`](./bench).
 
@@ -259,7 +275,7 @@ replies before you choose.
 | `strip` | `(reply) => string`. Removes fixed wording before the check. The reply itself is not changed. |
 | `classifierMaxTokens` | Output cap for the check, default 1000. |
 | `forceMaxTokens` | Output cap for the forced call, default 512. |
-| `classifierRequest`, `forceRequest` | Extra request fields, merged over the defaults (`temperature: 0` and `max_tokens` for the check, `max_tokens` for the forced call). Set a default to `undefined` to drop it. |
+| `classifierRequest`, `forceRequest` | Extra request fields, merged over the defaults (`max_tokens` for the check, `max_tokens` and `tool_choice` for the forced call). Set a default to `undefined` to drop it. Up to 0.1.0 the check also sent `temperature: 0`; current Claude models reject it, so add it back yourself if you want it. |
 
 ### `guard.check({ messages, reply, tools, calledTools?, context? })`
 
@@ -294,9 +310,10 @@ one more message.
 ## Limits
 
 - The failure numbers come from one production agent and one public scenario
-  with five customer messages, so the replies resemble each other. Four of the
-  seven models we tried never failed on the public one.
-- One model in the replay above, and not a flagship one. Your numbers will
+  with five customer messages, so the replies resemble each other. Five of the
+  nine models we tried never failed on the public one, and Claude Haiku 5.5
+  failed only with thinking off.
+- The production replay is one model, and not a flagship one. Your numbers will
   differ; measure before and after.
 - The package's figures on the production agent come from the same replies
   we used while adjusting its check. The public ones do not.
